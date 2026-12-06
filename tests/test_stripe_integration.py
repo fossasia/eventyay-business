@@ -1569,9 +1569,9 @@ def test_recovery_applies_period_to_non_active_match(setup_data, status):
 
 
 @pytest.mark.django_db
-def test_recovery_does_not_move_period_backwards(setup_data):
+def test_recovery_replaces_later_checkout_estimate_with_stripe_period(setup_data):
     organizer, _, _, _, tier_version, tier_price, _, _, _ = setup_data
-    # The organizer already has an active subscription (one allowed per organizer).
+    # Checkout stored now()+30d, which is later than Stripe's real period end.
     Subscription.objects.filter(
         organizer=organizer, status=SubscriptionStatus.ACTIVE
     ).update(
@@ -1584,11 +1584,12 @@ def test_recovery_does_not_move_period_backwards(setup_data):
         _recovery_session(organizer, tier_version, tier_price, 1735689600, 1738368000)
     )
     sub.refresh_from_db()
-    assert sub.ends_at.timestamp() == 1741046400
+    assert sub.starts_at.timestamp() == 1735689600
+    assert sub.ends_at.timestamp() == 1738368000
 
 
 @pytest.mark.django_db
-def test_recovery_invoice_uses_recovered_period_when_stored_is_newer(setup_data):
+def test_recovery_invoice_uses_recovered_period_when_stored_is_later(setup_data):
     organizer, _, _, _, tier_version, tier_price, _, _, _ = setup_data
     Subscription.objects.filter(
         organizer=organizer, status=SubscriptionStatus.ACTIVE
@@ -1610,7 +1611,7 @@ def test_recovery_invoice_uses_recovered_period_when_stored_is_newer(setup_data)
     }
     sub = process_subscription_checkout_completed(session)
     sub.refresh_from_db()
-    assert sub.ends_at.timestamp() == 1741046400
+    assert sub.ends_at.timestamp() == 1738368000
     invoice = BusinessInvoice.objects.get(stripe_invoice_id="in_old_period")
     assert invoice.billing_period_start.timestamp() == 1735689600
     assert invoice.billing_period_end.timestamp() == 1738368000

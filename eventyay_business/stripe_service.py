@@ -1296,10 +1296,9 @@ def process_subscription_checkout_completed(session_data: dict):
                 )
             if processed_sub:
                 # Recovered periods apply to any matching local status (e.g.
-                # PAST_DUE/EXPIRED); never move a stored period backwards.
-                if "period_start" in session_data and (
-                    processed_sub.ends_at is None or ends_at >= processed_sub.ends_at
-                ):
+                # PAST_DUE/EXPIRED). Stripe's period replaces a checkout-time
+                # estimate, which is usually later than Stripe's real end.
+                if "period_start" in session_data:
                     processed_sub.starts_at = current_time
                     processed_sub.ends_at = ends_at
                     processed_sub.save(update_fields=["starts_at", "ends_at"])
