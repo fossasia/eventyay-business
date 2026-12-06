@@ -1587,6 +1587,36 @@ def test_recovery_does_not_move_period_backwards(setup_data):
     assert sub.ends_at.timestamp() == 1741046400
 
 
+@pytest.mark.django_db
+def test_recovery_invoice_uses_recovered_period_when_stored_is_newer(setup_data):
+    organizer, _, _, _, tier_version, tier_price, _, _, _ = setup_data
+    Subscription.objects.filter(
+        organizer=organizer, status=SubscriptionStatus.ACTIVE
+    ).update(
+        tier_version=tier_version,
+        stripe_subscription_id="sub_remote_live_1",
+        starts_at=datetime.fromtimestamp(1738368000, tz=timezone.utc),
+        ends_at=datetime.fromtimestamp(1741046400, tz=timezone.utc),
+    )
+    session = _recovery_session(
+        organizer, tier_version, tier_price, 1735689600, 1738368000
+    )
+    session["invoice"] = "in_old_period"
+    session["recovered_invoice"] = {
+        "id": "in_old_period",
+        "amount_paid": 4210,
+        "currency": "eur",
+        "status": "paid",
+    }
+    sub = process_subscription_checkout_completed(session)
+    sub.refresh_from_db()
+    assert sub.ends_at.timestamp() == 1741046400
+    invoice = BusinessInvoice.objects.get(stripe_invoice_id="in_old_period")
+    assert invoice.billing_period_start.timestamp() == 1735689600
+    assert invoice.billing_period_end.timestamp() == 1738368000
+    assert invoice.total == Decimal("42.10")
+
+
 def _sync_from_product_metadata(organizer, tier_version, stripe_price):
     from .stripe_sdk import ObjectWithoutDictMethods
 

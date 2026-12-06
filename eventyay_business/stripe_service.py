@@ -750,8 +750,14 @@ def _record_checkout_invoice_for_subscription(
         if existing:
             return existing
 
-    start_date = subscription.starts_at or now()
-    end_date = subscription.ends_at or (start_date + timedelta(days=30))
+    # A recovered Stripe period describes the paid invoice even when the stored
+    # subscription period is newer and was left untouched.
+    start_date = session_data.get("period_start") or subscription.starts_at or now()
+    end_date = (
+        session_data.get("period_end")
+        or subscription.ends_at
+        or (start_date + timedelta(days=30))
+    )
 
     existing_period = BusinessInvoice.objects.filter(
         organizer=organizer,
