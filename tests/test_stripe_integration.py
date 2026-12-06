@@ -1,6 +1,6 @@
 import pytest
 import stripe
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory, override_settings
@@ -40,6 +40,7 @@ from eventyay_business.stripe_service import (
     process_invoice_paid,
     process_invoice_payment_failed,
     process_subscription_change,
+    process_subscription_checkout_completed,
     process_webhook_event,
     sync_addon_to_stripe,
     sync_organizer_from_stripe,
@@ -1527,6 +1528,63 @@ def test_sync_organizer_from_stripe(setup_data):
     assert inv.stripe_invoice_id == "in_remote_001"
     assert synced.starts_at.timestamp() == 1735689600
     assert synced.ends_at.timestamp() == 1738368000
+
+
+def _recovery_session(organizer, tier_version, tier_price, start, end):
+    return {
+        "metadata": {
+            "type": "subscription",
+            "organizer_slug": organizer.slug,
+            "tier_price_id": str(tier_price.pk),
+            "tier_version_id": str(tier_version.pk),
+        },
+        "customer": "cus_found_1",
+        "subscription": "sub_remote_live_1",
+        "period_start": datetime.fromtimestamp(start, tz=timezone.utc),
+        "period_end": datetime.fromtimestamp(end, tz=timezone.utc),
+        "recovered_invoice": None,
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "status", [SubscriptionStatus.PAST_DUE, SubscriptionStatus.EXPIRED]
+)
+def test_recovery_applies_period_to_non_active_match(setup_data, status):
+    organizer, _, _, _, tier_version, tier_price, _, _, _ = setup_data
+    Subscription.objects.create(
+        organizer=organizer,
+        tier_version=tier_version,
+        status=status,
+        stripe_subscription_id="sub_remote_live_1",
+        starts_at=datetime.fromtimestamp(1700000000, tz=timezone.utc),
+        ends_at=datetime.fromtimestamp(1702592000, tz=timezone.utc),
+    )
+    sub = process_subscription_checkout_completed(
+        _recovery_session(organizer, tier_version, tier_price, 1735689600, 1738368000)
+    )
+    sub.refresh_from_db()
+    assert sub.starts_at.timestamp() == 1735689600
+    assert sub.ends_at.timestamp() == 1738368000
+
+
+@pytest.mark.django_db
+def test_recovery_does_not_move_period_backwards(setup_data):
+    organizer, _, _, _, tier_version, tier_price, _, _, _ = setup_data
+    # The organizer already has an active subscription (one allowed per organizer).
+    Subscription.objects.filter(
+        organizer=organizer, status=SubscriptionStatus.ACTIVE
+    ).update(
+        tier_version=tier_version,
+        stripe_subscription_id="sub_remote_live_1",
+        starts_at=datetime.fromtimestamp(1738368000, tz=timezone.utc),
+        ends_at=datetime.fromtimestamp(1741046400, tz=timezone.utc),
+    )
+    sub = process_subscription_checkout_completed(
+        _recovery_session(organizer, tier_version, tier_price, 1735689600, 1738368000)
+    )
+    sub.refresh_from_db()
+    assert sub.ends_at.timestamp() == 1741046400
 
 
 def _sync_from_product_metadata(organizer, tier_version, stripe_price):

@@ -1289,9 +1289,10 @@ def process_subscription_checkout_completed(session_data: dict):
                     .first()
                 )
             if processed_sub:
-                if (
-                    "period_start" in session_data
-                    and processed_sub.status == SubscriptionStatus.ACTIVE
+                # Recovered periods apply to any matching local status (e.g.
+                # PAST_DUE/EXPIRED); never move a stored period backwards.
+                if "period_start" in session_data and (
+                    processed_sub.ends_at is None or ends_at >= processed_sub.ends_at
                 ):
                     processed_sub.starts_at = current_time
                     processed_sub.ends_at = ends_at
