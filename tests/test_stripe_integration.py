@@ -33,6 +33,7 @@ from eventyay_business.models import (
 from eventyay_business.platform_fee_ledger import BILLING_CUTOVER_SETTING
 from eventyay_business.signals import addon_purchased, subscription_purchased
 from eventyay_business.stripe_service import (
+    _api_version_uses_invoice_payments,
     create_addon_checkout_session,
     create_subscription_checkout_session,
     get_or_create_stripe_customer,
@@ -42,7 +43,9 @@ from eventyay_business.stripe_service import (
     process_subscription_change,
     process_subscription_checkout_completed,
     process_webhook_event,
+    subscription_period_timestamps,
     sync_addon_to_stripe,
+    sync_checkout_payment_method,
     sync_organizer_from_stripe,
     sync_tier_price_to_stripe,
 )
@@ -1701,3 +1704,85 @@ def test_sync_organizer_from_stripe_skips_product_metadata_without_matching_pric
         stripe_subscription_id="sub_remote_product_1"
     ).exists()
     assert not BusinessInvoice.objects.filter(organizer=organizer).exists()
+
+
+@pytest.mark.parametrize(
+    "subscription",
+    [
+        {"current_period_start": 10, "current_period_end": 20},
+        {"items": {"data": [{"current_period_start": 10, "current_period_end": 20}]}},
+        stripe.Subscription.construct_from(
+            {
+                "items": {
+                    "data": [{"current_period_start": 10, "current_period_end": 20}]
+                }
+            },
+            "sk_test",
+        ),
+    ],
+)
+def test_subscription_period_timestamps_reads_both_api_shapes(subscription):
+    assert subscription_period_timestamps(subscription) == (10, 20)
+
+
+def test_subscription_period_timestamps_missing_period():
+    assert subscription_period_timestamps({"items": {"data": []}}) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "version,expected",
+    [
+        ("2024-11-20.acacia", False),
+        ("2025-03-30.basil", False),
+        ("2025-03-31.basil", True),
+        ("2026-11-18.endive", True),
+    ],
+)
+def test_api_version_uses_invoice_payments(version, expected):
+    assert _api_version_uses_invoice_payments(version) is expected
+
+
+@pytest.mark.django_db
+def test_sync_checkout_payment_method_reads_invoice_payments_on_new_api(setup_data):
+    organizer = setup_data[0]
+    OrganizerBillingModel.objects.create(
+        organizer=organizer,
+        primary_contact_name="Stripe Billing",
+        primary_contact_email="billing@example.com",
+        company_or_organization_name="Stripe Org",
+        address_line_1="Example Street 1",
+        address_line_2="",
+        city="Berlin",
+        zip_code="10115",
+        country="DE",
+        preferred_language="en",
+        tax_id="",
+        stripe_customer_id="cus_new_api",
+    )
+    stripe_client = MagicMock()
+    stripe_client.subscriptions.retrieve.return_value = MagicMock(
+        default_payment_method=None, latest_invoice="in_new_api"
+    )
+    stripe_client.invoice_payments.list.return_value = {
+        "data": [
+            {"payment": {"payment_intent": {"payment_method": {"id": "pm_new_api"}}}}
+        ]
+    }
+    with (
+        patch(
+            "eventyay_business.stripe_service.get_stripe_secret_key_safe",
+            return_value="sk_test_automatic",
+        ),
+        patch("stripe.api_version", "2026-11-18.endive"),
+        patch("stripe.StripeClient", return_value=stripe_client),
+    ):
+        method_id = sync_checkout_payment_method(
+            organizer,
+            {"customer": "cus_new_api", "subscription": "sub_new_api"},
+        )
+    assert method_id == "pm_new_api"
+    stripe_client.subscriptions.retrieve.assert_called_once_with(
+        "sub_new_api", {"expand": ["latest_invoice"]}
+    )
+    stripe_client.invoice_payments.list.assert_called_once()
+    stripe_client.invoices.retrieve.assert_not_called()

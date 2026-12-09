@@ -429,6 +429,59 @@ def _stripe_object_id(obj) -> str:
     return _stripe_object_value(obj, "id") or ""
 
 
+# Stripe API 2025-03-31 (basil) removed Invoice.payment_intent in favour of
+# Invoice.payments, and moved Subscription.current_period_* onto the items.
+INVOICE_PAYMENTS_API_VERSION = "2025-03-31"
+
+
+def _api_version_uses_invoice_payments(version: Optional[str]) -> bool:
+    """Return True if ``version`` no longer exposes Invoice.payment_intent."""
+    if not version:
+        # No explicit version: the SDK falls back to its own default.
+        version = getattr(
+            getattr(getattr(stripe, "_api_version", None), "_ApiVersion", None),
+            "CURRENT",
+            "",
+        )
+    return bool(version) and version[:10] >= INVOICE_PAYMENTS_API_VERSION
+
+
+def subscription_period_timestamps(subscription):
+    """Return ``(start, end)`` unix timestamps of a Stripe subscription.
+
+    Older API versions expose the period on the subscription itself, newer
+    ones only on its items. Works for dicts and StripeObjects.
+    """
+    start = _stripe_object_value(subscription, "current_period_start")
+    end = _stripe_object_value(subscription, "current_period_end")
+    if not (start and end):
+        items = _stripe_object_value(subscription, "items")
+        data = _stripe_object_value(items, "data") or []
+        if data:
+            start = start or _stripe_object_value(data[0], "current_period_start")
+            end = end or _stripe_object_value(data[0], "current_period_end")
+    return start, end
+
+
+def _invoice_payments_method_id(stripe_client, invoice_id: str) -> str:
+    """Find the payment method used for an invoice on newer API versions."""
+    if not invoice_id:
+        return ""
+    payments = stripe_client.invoice_payments.list(
+        {
+            "invoice": invoice_id,
+            "expand": ["data.payment.payment_intent.payment_method"],
+        }
+    )
+    for invoice_payment in _stripe_object_value(payments, "data") or []:
+        payment = _stripe_object_value(invoice_payment, "payment")
+        intent = _stripe_object_value(payment, "payment_intent")
+        method_id = _stripe_object_id(_stripe_object_value(intent, "payment_method"))
+        if method_id:
+            return method_id
+    return ""
+
+
 def sync_checkout_payment_method(organizer, session_data: dict) -> Optional[str]:
     """Persist the reusable payment method collected by a completed checkout."""
     customer_id = _stripe_object_id(session_data.get("customer"))
@@ -463,30 +516,49 @@ def sync_checkout_payment_method(organizer, session_data: dict) -> Optional[str]
                     _stripe_object_value(payment_intent, "payment_method")
                 )
             elif subscription:
+                uses_invoice_payments = _api_version_uses_invoice_payments(
+                    stripe.api_version
+                )
                 subscription = stripe_client.subscriptions.retrieve(
                     _stripe_object_id(subscription),
-                    {"expand": ["latest_invoice.payment_intent.payment_method"]},
+                    {
+                        "expand": (
+                            ["latest_invoice"]
+                            if uses_invoice_payments
+                            else ["latest_invoice.payment_intent.payment_method"]
+                        )
+                    },
                 )
                 payment_method_id = _stripe_object_id(
                     _stripe_object_value(subscription, "default_payment_method")
                 )
                 latest_invoice = _stripe_object_value(subscription, "latest_invoice")
-                if not payment_method_id and isinstance(latest_invoice, str):
-                    latest_invoice = stripe_client.invoices.retrieve(
-                        latest_invoice,
-                        {"expand": ["payment_intent.payment_method"]},
+                if uses_invoice_payments:
+                    if not payment_method_id:
+                        payment_method_id = _invoice_payments_method_id(
+                            stripe_client, _stripe_object_id(latest_invoice)
+                        )
+                else:
+                    if not payment_method_id and isinstance(latest_invoice, str):
+                        latest_invoice = stripe_client.invoices.retrieve(
+                            latest_invoice,
+                            {"expand": ["payment_intent.payment_method"]},
+                        )
+                    invoice_payment_intent = _stripe_object_value(
+                        latest_invoice, "payment_intent"
                     )
-                invoice_payment_intent = _stripe_object_value(
-                    latest_invoice, "payment_intent"
-                )
-                if not payment_method_id and isinstance(invoice_payment_intent, str):
-                    invoice_payment_intent = stripe_client.payment_intents.retrieve(
-                        invoice_payment_intent
-                    )
-                if not payment_method_id:
-                    payment_method_id = _stripe_object_id(
-                        _stripe_object_value(invoice_payment_intent, "payment_method")
-                    )
+                    if not payment_method_id and isinstance(
+                        invoice_payment_intent, str
+                    ):
+                        invoice_payment_intent = stripe_client.payment_intents.retrieve(
+                            invoice_payment_intent
+                        )
+                    if not payment_method_id:
+                        payment_method_id = _stripe_object_id(
+                            _stripe_object_value(
+                                invoice_payment_intent, "payment_method"
+                            )
+                        )
             if not payment_method_id:
                 customer = stripe_client.customers.retrieve(customer_id)
                 invoice_settings = _stripe_object_value(customer, "invoice_settings")
@@ -1431,11 +1503,7 @@ def process_subscription_change(event_type: str, sub_data: dict):
         return
 
     stripe_status = sub_data.get("status")  # active, past_due, canceled, unpaid
-    period_end_ts = sub_data.get("current_period_end")
-    if not period_end_ts:
-        items_data = (sub_data.get("items") or {}).get("data", [])
-        if items_data and isinstance(items_data, list):
-            period_end_ts = items_data[0].get("current_period_end")
+    period_end_ts = subscription_period_timestamps(sub_data)[1]
     period_end = (
         datetime.fromtimestamp(period_end_ts, tz=timezone.utc)
         if period_end_ts
@@ -1931,13 +1999,7 @@ def sync_organizer_from_stripe(organizer) -> Optional[Subscription]:
                         organizer.slug,
                     )
                 elif tier_version:
-                    item = items_data[0] if items_data else {}
-                    start = s_dict.get("current_period_start") or item.get(
-                        "current_period_start"
-                    )
-                    end = s_dict.get("current_period_end") or item.get(
-                        "current_period_end"
-                    )
+                    start, end = subscription_period_timestamps(s_dict)
                     if not start or not end:
                         logger.warning(
                             "Missing billing period for Stripe subscription %s",
