@@ -142,6 +142,7 @@ from .stripe_service import (
     create_subscription_checkout_session,
     get_stripe_secret_key_safe,
     is_stripe_configured,
+    subscription_period_timestamps,
     sync_organizer_from_stripe,
     sync_tier_price_to_stripe,
 )
@@ -1286,7 +1287,7 @@ class OrganizerPlanCancelView(
                         active_sub.stripe_subscription_id,
                         cancel_at_period_end=True,
                     )
-                    period_end_ts = getattr(stripe_sub, "current_period_end", None)
+                    period_end_ts = subscription_period_timestamps(stripe_sub)[1]
                     if period_end_ts:
                         from datetime import datetime, timezone
 
