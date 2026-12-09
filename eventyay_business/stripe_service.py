@@ -449,7 +449,11 @@ def sync_checkout_payment_method(organizer, session_data: dict) -> Optional[str]
         secret_key = get_stripe_secret_key_safe()
         if not secret_key or stripe is None:
             return None
-        stripe_client = stripe.StripeClient(secret_key)
+        # StripeClient ignores the global stripe.api_version, and newer API
+        # versions drop Invoice.payment_intent, which is expanded below.
+        stripe_client = stripe.StripeClient(
+            secret_key, stripe_version=stripe.api_version
+        )
         try:
             if payment_intent:
                 payment_intent = stripe_client.payment_intents.retrieve(

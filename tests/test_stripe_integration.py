@@ -648,7 +648,8 @@ def test_webhook_process_subscription_checkout_completed(setup_data):
                 "eventyay_business.stripe_service.get_stripe_secret_key_safe",
                 return_value="sk_test_automatic",
             ),
-            patch("stripe.StripeClient", return_value=stripe_client),
+            patch("stripe.api_version", "2024-11-20.acacia"),
+            patch("stripe.StripeClient", return_value=stripe_client) as client_cls,
         ):
             sub = process_webhook_event("checkout.session.completed", session_data)
         assert isinstance(sub, Subscription)
@@ -656,6 +657,9 @@ def test_webhook_process_subscription_checkout_completed(setup_data):
         assert sub.tier_version == tier_version
         assert sub.stripe_subscription_id == "sub_live_completed"
         assert sub.stripe_customer_id == "cus_sub_completed"
+        client_cls.assert_called_with(
+            "sk_test_automatic", stripe_version="2024-11-20.acacia"
+        )
         assert signal_mock.call_count == 1
         authorization = BillingCollectionAuthorization.objects.get(organizer=organizer)
         assert authorization.authorized_by == user
