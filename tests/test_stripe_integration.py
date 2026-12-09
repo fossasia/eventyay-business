@@ -1,6 +1,6 @@
 import pytest
 import stripe
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory, override_settings
@@ -40,6 +40,7 @@ from eventyay_business.stripe_service import (
     process_invoice_paid,
     process_invoice_payment_failed,
     process_subscription_change,
+    process_subscription_checkout_completed,
     process_webhook_event,
     sync_addon_to_stripe,
     sync_organizer_from_stripe,
@@ -1491,7 +1492,14 @@ def test_sync_organizer_from_stripe(setup_data):
             "tier_price_id": str(tier_price.pk),
             "tier_version_id": str(tier_version.pk),
         },
-        "latest_invoice": "in_remote_001",
+        "current_period_start": 1735689600,
+        "current_period_end": 1738368000,
+        "latest_invoice": {
+            "id": "in_remote_001",
+            "amount_paid": 4210,
+            "currency": "eur",
+            "status": "paid",
+        },
         "items": {"data": []},
     }
 
@@ -1511,12 +1519,103 @@ def test_sync_organizer_from_stripe(setup_data):
                 assert synced is not None
                 assert synced.status == SubscriptionStatus.ACTIVE
                 assert synced.tier_version == tier_version
+                assert sync_organizer_from_stripe(organizer).pk == synced.pk
 
-    # Invoice generated
-    inv = BusinessInvoice.objects.filter(organizer=organizer).first()
-    assert inv is not None
+    inv = BusinessInvoice.objects.get(organizer=organizer)
     assert inv.status == BusinessInvoiceStatus.PAID
-    assert inv.total == Decimal("99.00")
+    assert inv.total == Decimal("42.10")
+    assert inv.currency == "EUR"
+    assert inv.stripe_invoice_id == "in_remote_001"
+    assert synced.starts_at.timestamp() == 1735689600
+    assert synced.ends_at.timestamp() == 1738368000
+
+
+def _recovery_session(organizer, tier_version, tier_price, start, end):
+    return {
+        "metadata": {
+            "type": "subscription",
+            "organizer_slug": organizer.slug,
+            "tier_price_id": str(tier_price.pk),
+            "tier_version_id": str(tier_version.pk),
+        },
+        "customer": "cus_found_1",
+        "subscription": "sub_remote_live_1",
+        "period_start": datetime.fromtimestamp(start, tz=timezone.utc),
+        "period_end": datetime.fromtimestamp(end, tz=timezone.utc),
+        "recovered_invoice": None,
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "status", [SubscriptionStatus.PAST_DUE, SubscriptionStatus.EXPIRED]
+)
+def test_recovery_applies_period_to_non_active_match(setup_data, status):
+    organizer, _, _, _, tier_version, tier_price, _, _, _ = setup_data
+    Subscription.objects.create(
+        organizer=organizer,
+        tier_version=tier_version,
+        status=status,
+        stripe_subscription_id="sub_remote_live_1",
+        starts_at=datetime.fromtimestamp(1700000000, tz=timezone.utc),
+        ends_at=datetime.fromtimestamp(1702592000, tz=timezone.utc),
+    )
+    sub = process_subscription_checkout_completed(
+        _recovery_session(organizer, tier_version, tier_price, 1735689600, 1738368000)
+    )
+    sub.refresh_from_db()
+    assert sub.starts_at.timestamp() == 1735689600
+    assert sub.ends_at.timestamp() == 1738368000
+
+
+@pytest.mark.django_db
+def test_recovery_replaces_later_checkout_estimate_with_stripe_period(setup_data):
+    organizer, _, _, _, tier_version, tier_price, _, _, _ = setup_data
+    # Checkout stored now()+30d, which is later than Stripe's real period end.
+    Subscription.objects.filter(
+        organizer=organizer, status=SubscriptionStatus.ACTIVE
+    ).update(
+        tier_version=tier_version,
+        stripe_subscription_id="sub_remote_live_1",
+        starts_at=datetime.fromtimestamp(1738368000, tz=timezone.utc),
+        ends_at=datetime.fromtimestamp(1741046400, tz=timezone.utc),
+    )
+    sub = process_subscription_checkout_completed(
+        _recovery_session(organizer, tier_version, tier_price, 1735689600, 1738368000)
+    )
+    sub.refresh_from_db()
+    assert sub.starts_at.timestamp() == 1735689600
+    assert sub.ends_at.timestamp() == 1738368000
+
+
+@pytest.mark.django_db
+def test_recovery_invoice_uses_recovered_period_when_stored_is_later(setup_data):
+    organizer, _, _, _, tier_version, tier_price, _, _, _ = setup_data
+    Subscription.objects.filter(
+        organizer=organizer, status=SubscriptionStatus.ACTIVE
+    ).update(
+        tier_version=tier_version,
+        stripe_subscription_id="sub_remote_live_1",
+        starts_at=datetime.fromtimestamp(1738368000, tz=timezone.utc),
+        ends_at=datetime.fromtimestamp(1741046400, tz=timezone.utc),
+    )
+    session = _recovery_session(
+        organizer, tier_version, tier_price, 1735689600, 1738368000
+    )
+    session["invoice"] = "in_old_period"
+    session["recovered_invoice"] = {
+        "id": "in_old_period",
+        "amount_paid": 4210,
+        "currency": "eur",
+        "status": "paid",
+    }
+    sub = process_subscription_checkout_completed(session)
+    sub.refresh_from_db()
+    assert sub.ends_at.timestamp() == 1738368000
+    invoice = BusinessInvoice.objects.get(stripe_invoice_id="in_old_period")
+    assert invoice.billing_period_start.timestamp() == 1735689600
+    assert invoice.billing_period_end.timestamp() == 1738368000
+    assert invoice.total == Decimal("42.10")
 
 
 def _sync_from_product_metadata(organizer, tier_version, stripe_price):
@@ -1526,8 +1625,16 @@ def _sync_from_product_metadata(organizer, tier_version, stripe_price):
         {
             "id": "sub_remote_product_1",
             "metadata": {},
-            "latest_invoice": "in_remote_product_1",
-            "items": {"data": [{"price": {"metadata": {}, **stripe_price}}]},
+            "latest_invoice": None,
+            "items": {
+                "data": [
+                    {
+                        "current_period_start": 1735689600,
+                        "current_period_end": 1738368000,
+                        "price": {"metadata": {}, **stripe_price},
+                    }
+                ]
+            },
         }
     )
     product = ObjectWithoutDictMethods(
@@ -1569,9 +1676,8 @@ def test_sync_organizer_from_stripe_reads_tier_from_product_metadata(setup_data)
     assert synced.tier_version == tier_version
     assert synced.billing_interval == BillingInterval.MONTHLY
     assert synced.currency == "USD"
-    invoice = BusinessInvoice.objects.get(organizer=organizer)
-    assert invoice.status == BusinessInvoiceStatus.PAID
-    assert invoice.total == tier_price.amount
+    assert synced.ends_at.timestamp() == 1738368000
+    assert not BusinessInvoice.objects.filter(organizer=organizer).exists()
 
 
 @pytest.mark.django_db
