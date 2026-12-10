@@ -643,6 +643,9 @@ class OrganizerPlanUpgradeView(
         current_time = now()
         active_sub = get_effective_subscription(organizer, at=current_time)
         ctx["current_subscription"] = active_sub
+        ctx["current_billing_interval"] = (
+            active_sub.billing_interval if active_sub else None
+        )
         ctx["current_tier"] = (
             active_sub.tier_version.tier
             if active_sub and active_sub.tier_version
@@ -675,6 +678,33 @@ class OrganizerPlanUpgradeView(
                 item["relation"] = "select"
 
         ctx["tier_list"] = tier_list
+        ctx["has_downgrade_option"] = any(
+            item["relation"] == "downgrade" for item in tier_list
+        )
+
+        interval_order = {
+            BillingInterval.MONTHLY: 0,
+            BillingInterval.ANNUAL: 1,
+        }
+        seen_intervals = {}
+        for item in tier_list:
+            for price in item["prices"]:
+                if price.amount > 0 and price.billing_interval not in seen_intervals:
+                    seen_intervals[price.billing_interval] = (
+                        price.get_billing_interval_display()
+                    )
+        billing_intervals = sorted(
+            seen_intervals.items(),
+            key=lambda pair: (interval_order.get(pair[0], 99), pair[0]),
+        )
+        ctx["billing_intervals"] = billing_intervals
+        interval_keys = [key for key, _label in billing_intervals]
+        if ctx["current_billing_interval"] in interval_keys:
+            ctx["default_billing_interval"] = ctx["current_billing_interval"]
+        elif interval_keys:
+            ctx["default_billing_interval"] = interval_keys[0]
+        else:
+            ctx["default_billing_interval"] = None
         return ctx
 
     def post(self, request, *args, **kwargs):

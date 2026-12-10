@@ -119,7 +119,76 @@ export function initAddonVoucher() {
     if (input.value.trim()) update();
 }
 
+export function initBillingIntervalToggle() {
+    const toggle = document.getElementById('plan-interval-toggle');
+    if (!toggle) return;
+
+    const buttons = Array.from(toggle.querySelectorAll('[data-interval-option]'));
+    const cards = Array.from(document.querySelectorAll('.plan-tier-card'));
+    if (!buttons.length || !cards.length) return;
+
+    function selectInterval(interval) {
+        buttons.forEach((btn) => {
+            const active = btn.dataset.intervalOption === interval;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        cards.forEach((card) => {
+            const forms = Array.from(card.querySelectorAll('form[data-billing-interval]'));
+            if (forms.length <= 1) {
+                forms.forEach((form) => {
+                    form.hidden = false;
+                });
+                return;
+            }
+            const hasMatch = forms.some((form) => form.dataset.billingInterval === interval);
+            forms.forEach((form) => {
+                form.hidden = hasMatch ? form.dataset.billingInterval !== interval : false;
+            });
+        });
+    }
+
+    buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            selectInterval(btn.dataset.intervalOption);
+        });
+    });
+
+    const initial = toggle.dataset.defaultInterval || buttons[0].dataset.intervalOption;
+    selectInterval(initial);
+}
+
+export function initDowngradeConfirmModal() {
+    const modal = document.getElementById('downgradePlanModal');
+    if (!modal) return;
+
+    const targetName = modal.querySelector('[data-downgrade-target-name]');
+    const priceInput = modal.querySelector('[data-downgrade-price-input]');
+    const versionInput = modal.querySelector('[data-downgrade-version-input]');
+    const triggers = Array.from(document.querySelectorAll('[data-downgrade-trigger]'));
+
+    triggers.forEach((button) => {
+        button.addEventListener('click', () => {
+            if (targetName) {
+                targetName.textContent = button.dataset.downgradeTier || '';
+            }
+            const priceId = button.dataset.downgradePriceId || '';
+            const versionId = button.dataset.downgradeVersionId || '';
+            if (priceInput) {
+                priceInput.value = priceId;
+                priceInput.disabled = !priceId;
+            }
+            if (versionInput) {
+                versionInput.value = versionId;
+                versionInput.disabled = !versionId;
+            }
+        });
+    });
+}
+
 function init() {
+    initBillingIntervalToggle();
+    initDowngradeConfirmModal();
     initPlanVoucher();
     initAddonVoucher();
 }

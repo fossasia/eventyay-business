@@ -65,6 +65,8 @@ def test_paid_organizer_is_offered_downgrade_to_free(client, lifecycle_data):
     content = _get(client, user, organizer, "organizer.plan.upgrade")
     assert "Downgrade to Free" in content
     assert "Current plan" in content
+    assert 'id="downgradePlanModal"' in content
+    assert 'data-target="#downgradePlanModal"' in content
 
 
 def test_assigned_plan_shows_validity_date(client, lifecycle_data):
@@ -168,3 +170,29 @@ def test_post_paid_plan_over_future_pending_row_does_not_crash(client, lifecycle
     )
     assert response.status_code == 302
     assert Subscription.objects.filter(organizer=organizer).count() == 1
+
+
+def test_current_tier_only_marks_matching_billing_interval_as_current(
+    client, lifecycle_data
+):
+    from decimal import Decimal
+
+    from eventyay_business.models import BillingInterval, TierPrice
+
+    organizer, _ft, _fv, _fp, _pt, pro_version, _pp, user = lifecycle_data
+    TierPrice.objects.create(
+        tier_version=pro_version,
+        billing_interval=BillingInterval.ANNUAL,
+        currency="EUR",
+        amount=Decimal("490.00"),
+        active=True,
+    )
+    Subscription.objects.filter(organizer=organizer).update(
+        tier_version=pro_version,
+        billing_interval=BillingInterval.MONTHLY,
+        stripe_subscription_id="sub_x",
+    )
+    content = _get(client, user, organizer, "organizer.plan.upgrade")
+    assert "Current plan" in content
+    assert "Switch to Annual" in content
+    assert "Switch to Monthly" not in content
