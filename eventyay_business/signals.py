@@ -135,28 +135,27 @@ if platform_fee_policy and PlatformFeePolicy:
 
     @receiver(platform_fee_policy, dispatch_uid="business_platform_fee_policy")
     def provide_platform_fee_policy(sender, order, payment, **kwargs):
-        from .models import Subscription
-        from .services import resolve_fee_settings
+        from .services import (
+            get_effective_subscription,
+            get_free_tier_version,
+            resolve_fee_settings,
+        )
 
         payment_date = _resolve_payment_date(
             order=order,
             payment=payment,
             payment_date=kwargs.get("payment_date"),
         )
-        subscription = (
-            Subscription.objects.filter(
-                organizer=sender.organizer,
-                status="active",
-                starts_at__lte=payment_date,
-            )
-            .exclude(ends_at__lt=payment_date)
-            .select_related("tier_version")
-            .first()
+        subscription = get_effective_subscription(
+            sender.organizer, at=payment_date, ensure=False
+        )
+        tier_version = (
+            subscription.tier_version if subscription else get_free_tier_version()
         )
         fee_percent, maximum_fee, is_override = resolve_fee_settings(
             event=sender,
             order=order,
-            tier_version=subscription.tier_version if subscription else None,
+            tier_version=tier_version,
         )
         return PlatformFeePolicy(
             percentage=fee_percent,
@@ -649,46 +648,9 @@ def auto_assign_free_tier(sender, instance, created, **kwargs):
     if not created:
         return
 
-    from .models import (
-        Subscription,
-        SubscriptionStatus,
-        Tier,
-        TierStatus,
-        TierVersion,
-    )
-    from .services import seed_standard_entitlements_for_version
+    from .services import ensure_free_subscription
 
-    free_tier, _ = Tier.objects.get_or_create(
-        slug="free",
-        defaults={
-            "name": "Free",
-            "description": "Default free tier",
-            "is_public": True,
-            "status": TierStatus.PUBLISHED,
-        },
-    )
-
-    latest_version = (
-        free_tier.versions.filter(published_at__isnull=False)
-        .order_by("-version")
-        .first()
-    )
-    if not latest_version:
-        latest_version, _ = TierVersion.objects.get_or_create(
-            tier=free_tier, version=1, defaults={"published_at": now()}
-        )
-        if latest_version.published_at is None:
-            latest_version.published_at = now()
-            latest_version.save(update_fields=["published_at"])
-
-    seed_standard_entitlements_for_version(latest_version)
-
-    Subscription.objects.create(
-        organizer=instance,
-        tier_version=latest_version,
-        status=SubscriptionStatus.ACTIVE,
-        starts_at=now(),
-    )
+    ensure_free_subscription(instance)
 
 
 if entitlement_check and EntitlementDecision:
@@ -715,29 +677,10 @@ if entitlement_check and EntitlementDecision:
 
         from django.utils.timezone import now
 
-        current_time = now()
-        sub = (
-            Subscription.objects.filter(
-                organizer=organizer,
-                status__in=[SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE],
-                starts_at__lte=current_time,
-            )
-            .filter(
-                Q(ends_at__isnull=True)
-                | Q(ends_at__gte=current_time)
-                | Q(status=SubscriptionStatus.PAST_DUE)
-            )
-            .select_related("tier_version")
-            .first()
-        )
+        from .services import get_effective_subscription
 
-        # If past_due, check if still within grace period
-        if (
-            sub
-            and sub.status == SubscriptionStatus.PAST_DUE
-            and not sub.is_in_grace_period()
-        ):
-            sub = None
+        current_time = now()
+        sub = get_effective_subscription(organizer, at=current_time)
 
         value = None
         if sub and sub.tier_version:

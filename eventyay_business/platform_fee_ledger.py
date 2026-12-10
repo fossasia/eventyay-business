@@ -83,16 +83,9 @@ def checkout_application_fee(payment, currency_places: int) -> Decimal:
 
 
 def active_subscription_at(organizer, payment_date):
-    return (
-        Subscription.objects.filter(
-            organizer=organizer,
-            status="active",
-            starts_at__lte=payment_date,
-        )
-        .exclude(ends_at__lt=payment_date)
-        .select_related("tier_version__tier")
-        .first()
-    )
+    from .services import get_effective_subscription
+
+    return get_effective_subscription(organizer, at=payment_date, ensure=False)
 
 
 def policy_source(subscription, is_override: bool) -> str:

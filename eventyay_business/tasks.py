@@ -208,17 +208,21 @@ def manage_subscription_lifecycles():
     )
     from .services import (
         apply_due_subscription_change,
+        ensure_free_subscription,
+        find_effective_subscription,
         get_grace_reminder_days,
         get_renewal_reminder_days,
         invalidate_entitlement_cache,
     )
     from .signals import subscription_expired
+    from eventyay.base.models import Organizer
 
     current_time = now()
     downgraded_count = 0
     expired_count = 0
     reminder_count = 0
     renewal_reminder_count = 0
+    free_assigned_count = 0
 
     with scopes_disabled():
         # 1. Apply scheduled downgrades
@@ -290,6 +294,26 @@ def manage_subscription_lifecycles():
                     robust=True,
                 )
 
+        # 3. Return organizers whose plan has lapsed to the Free plan
+        lapsed_organizer_ids = set(
+            Subscription.objects.filter(
+                Q(status=SubscriptionStatus.ACTIVE, ends_at__lt=current_time)
+                | Q(
+                    status__in=[
+                        SubscriptionStatus.EXPIRED,
+                        SubscriptionStatus.CANCELED,
+                        SubscriptionStatus.PAST_DUE,
+                    ],
+                    updated_at__gte=current_time - timedelta(days=7),
+                )
+            ).values_list("organizer_id", flat=True)
+        )
+        for organizer in Organizer.objects.filter(pk__in=lapsed_organizer_ids):
+            if find_effective_subscription(organizer, at=current_time):
+                continue
+            if ensure_free_subscription(organizer):
+                free_assigned_count += 1
+
         renewal_cutoff = current_time + timedelta(days=get_renewal_reminder_days())
         renewing_subscriptions = Subscription.objects.filter(
             status=SubscriptionStatus.ACTIVE,
@@ -330,15 +354,17 @@ def manage_subscription_lifecycles():
 
     logger.info(
         "manage_subscription_lifecycles completed: %d downgraded, %d expired, "
-        "%d grace reminders, %d renewal reminders",
+        "%d returned to Free, %d grace reminders, %d renewal reminders",
         downgraded_count,
         expired_count,
+        free_assigned_count,
         reminder_count,
         renewal_reminder_count,
     )
     return {
         "downgraded": downgraded_count,
         "expired": expired_count,
+        "free_assigned": free_assigned_count,
         "grace_reminders": reminder_count,
         "renewal_reminders": renewal_reminder_count,
     }

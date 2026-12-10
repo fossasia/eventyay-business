@@ -121,7 +121,9 @@ from .reconciliation import (
 )
 from .services import (
     apply_due_subscription_change,
+    get_effective_subscription,
     invalidate_entitlement_cache,
+    is_free_subscription,
     log_addon_lifecycle_action,
     migrate_addon_assignments,
     migrate_tier_subscribers,
@@ -514,33 +516,16 @@ class OrganizerPlanView(
         for subscription_id in due_change_ids:
             apply_due_subscription_change(subscription_id, reference=current_time)
 
-        sub = (
-            Subscription.objects.filter(
-                organizer=organizer,
-                status__in=[SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE],
-                starts_at__lte=current_time,
-            )
-            .filter(
-                Q(ends_at__isnull=True)
-                | Q(ends_at__gte=current_time)
-                | Q(status=SubscriptionStatus.PAST_DUE)
-            )
-            .select_related("tier_version__tier", "pending_tier_version__tier")
-            .first()
-        )
+        sub = get_effective_subscription(organizer, at=current_time)
 
-        is_free_or_missing = (
-            not sub
-            or not sub.tier_version
-            or getattr(sub.tier_version.tier, "slug", "") == "free"
-        )
+        is_free_or_missing = not sub or is_free_subscription(sub)
         if is_stripe_configured() and (
             is_free_or_missing or self.request.GET.get("sync")
         ):
             try:
                 synced_sub = sync_organizer_from_stripe(organizer)
                 if synced_sub:
-                    sub = synced_sub
+                    sub = get_effective_subscription(organizer) or synced_sub
             except Exception as exc:
                 logger.warning(
                     "Failed to sync organizer %s from Stripe: %s",
@@ -649,16 +634,7 @@ class OrganizerPlanUpgradeView(
         ctx = super().get_context_data(**kwargs)
         organizer = self.request.organizer
         current_time = now()
-        active_sub = (
-            Subscription.objects.filter(
-                organizer=organizer,
-                status=SubscriptionStatus.ACTIVE,
-                starts_at__lte=current_time,
-            )
-            .exclude(ends_at__lt=current_time)
-            .select_related("tier_version__tier")
-            .first()
-        )
+        active_sub = get_effective_subscription(organizer, at=current_time)
         ctx["current_subscription"] = active_sub
         ctx["current_tier"] = (
             active_sub.tier_version.tier
@@ -765,6 +741,18 @@ class OrganizerPlanUpgradeView(
             .select_related("tier_version__tier")
             .first()
         )
+
+        if (
+            amount <= 0
+            and target_version.tier.slug == "free"
+            and active_sub is not None
+            and is_free_subscription(active_sub)
+        ):
+            messages.info(request, _("You are already on the Free plan."))
+            return redirect(
+                "plugins:eventyay_business:organizer.plan",
+                organizer=organizer.slug,
+            )
 
         # Determine if this is a downgrade
         is_downgrade = False
@@ -1116,9 +1104,7 @@ class OrganizerPlanCancelDowngradeView(
 
     def post(self, request, *args, **kwargs):
         organizer = request.organizer
-        active_sub = Subscription.objects.filter(
-            organizer=organizer, status=SubscriptionStatus.ACTIVE
-        ).first()
+        active_sub = get_effective_subscription(organizer)
         if not active_sub or not active_sub.pending_tier_version:
             messages.info(request, _("No scheduled downgrade found."))
             return redirect(
@@ -1206,13 +1192,7 @@ class OrganizerPlanCancelView(
 
     def post(self, request, *args, **kwargs):
         organizer = request.organizer
-        active_sub = (
-            Subscription.objects.filter(
-                organizer=organizer, status=SubscriptionStatus.ACTIVE
-            )
-            .select_related("tier_version__tier")
-            .first()
-        )
+        active_sub = get_effective_subscription(organizer)
         if not active_sub:
             messages.error(request, _("No active subscription found."))
             return redirect(

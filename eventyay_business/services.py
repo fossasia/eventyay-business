@@ -502,3 +502,159 @@ def resolve_fee_settings(
     max_fee = Decimal("0.00")
 
     return (fee_percent or Decimal("0.00"), max_fee, False)
+
+
+FREE_TIER_SLUG = "free"
+
+
+def get_free_tier_version():
+    """Return the latest published Free tier version, creating the Free tier if needed."""
+    from .models import Tier, TierStatus, TierVersion
+
+    free_tier, _created = Tier.objects.get_or_create(
+        slug=FREE_TIER_SLUG,
+        defaults={
+            "name": "Free",
+            "description": "Default free tier",
+            "is_public": True,
+            "status": TierStatus.PUBLISHED,
+        },
+    )
+    version = (
+        free_tier.versions.filter(published_at__isnull=False)
+        .order_by("-version")
+        .first()
+    )
+    if not version:
+        version, _created = TierVersion.objects.get_or_create(
+            tier=free_tier, version=1, defaults={"published_at": now()}
+        )
+        if version.published_at is None:
+            version.published_at = now()
+            version.save(update_fields=["published_at"])
+    seed_standard_entitlements_for_version(version)
+    return version
+
+
+def is_free_subscription(subscription) -> bool:
+    tier_version = getattr(subscription, "tier_version", None)
+    return bool(
+        tier_version and getattr(tier_version.tier, "slug", "") == FREE_TIER_SLUG
+    )
+
+
+def _subscription_is_effective(subscription, at) -> bool:
+    from .models import SubscriptionStatus
+
+    if subscription.starts_at and subscription.starts_at > at:
+        return False
+    if subscription.status == SubscriptionStatus.PAST_DUE:
+        return subscription.is_in_grace_period()
+    if subscription.status != SubscriptionStatus.ACTIVE:
+        return False
+    return subscription.ends_at is None or subscription.ends_at >= at
+
+
+def find_effective_subscription(organizer, at=None):
+    """Return the paid, promotional, admin-assigned or Free subscription in force, or None."""
+    from .models import Subscription, SubscriptionStatus
+
+    at = at or now()
+    candidates = (
+        Subscription.objects.filter(
+            organizer=organizer,
+            status__in=[SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE],
+            starts_at__lte=at,
+        )
+        .select_related("tier_version__tier", "pending_tier_version__tier")
+        .order_by("-starts_at", "-id")
+    )
+    effective = [sub for sub in candidates if _subscription_is_effective(sub, at)]
+    effective.sort(key=lambda sub: is_free_subscription(sub))
+    return effective[0] if effective else None
+
+
+def ensure_free_subscription(organizer):
+    """Put an organizer without a subscription in force onto the Free plan.
+
+    At most one active or pending subscription may exist per organizer, so a lapsed
+    one is converted in place instead of adding a second row. Never creates charges.
+    Returns None only when a plan scheduled for the future holds the only slot.
+    """
+    from .models import Subscription, SubscriptionStatus
+
+    free_version = get_free_tier_version()
+    with transaction.atomic():
+        current_time = now()
+        locked = list(
+            Subscription.objects.select_for_update()
+            .filter(
+                organizer=organizer,
+                status__in=[
+                    SubscriptionStatus.ACTIVE,
+                    SubscriptionStatus.PENDING,
+                    SubscriptionStatus.PAST_DUE,
+                ],
+            )
+            .select_related("tier_version__tier")
+        )
+        for sub in locked:
+            if _subscription_is_effective(sub, current_time):
+                return sub
+
+        lapsed_past_due = [s for s in locked if s.status == SubscriptionStatus.PAST_DUE]
+        for sub in lapsed_past_due:
+            sub.status = SubscriptionStatus.EXPIRED
+            sub.save()
+
+        if any(
+            s.status == SubscriptionStatus.PENDING and s.starts_at > current_time
+            for s in locked
+        ):
+            # A plan scheduled to start later holds the single active/pending slot.
+            return None
+
+        reusable = next(
+            (
+                s
+                for s in locked
+                if s.status in (SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING)
+            ),
+            None,
+        )
+        if reusable:
+            reusable.tier_version = free_version
+            reusable.status = SubscriptionStatus.ACTIVE
+            reusable.starts_at = min(reusable.starts_at, current_time)
+            reusable.ends_at = None
+            reusable.cancel_at = None
+            reusable.pending_tier_version = None
+            reusable.pending_billing_interval = None
+            reusable.pending_change_at = None
+            reusable.save()
+            sub = reusable
+        else:
+            sub = Subscription.objects.create(
+                organizer=organizer,
+                tier_version=free_version,
+                status=SubscriptionStatus.ACTIVE,
+                starts_at=current_time,
+            )
+        transaction.on_commit(
+            lambda: invalidate_entitlement_cache(organizer=organizer), robust=True
+        )
+        return sub
+
+
+def get_effective_subscription(organizer, at=None, ensure=True):
+    """Single source of truth for an organizer's current plan.
+
+    With ``ensure`` an organizer is never left without a plan: the Free plan is
+    assigned when nothing else is in force. Pass ``ensure=False`` for historical
+    lookups, which never write.
+    """
+    sub = find_effective_subscription(organizer, at=at)
+    if sub or not ensure:
+        return sub
+    ensure_free_subscription(organizer)
+    return find_effective_subscription(organizer)
