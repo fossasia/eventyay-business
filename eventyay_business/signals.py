@@ -150,7 +150,9 @@ if platform_fee_policy and PlatformFeePolicy:
             sender.organizer, at=payment_date, ensure=False
         )
         tier_version = (
-            subscription.tier_version if subscription else get_free_tier_version()
+            subscription.tier_version
+            if subscription
+            else get_free_tier_version(create=False)
         )
         fee_percent, maximum_fee, is_override = resolve_fee_settings(
             event=sender,
@@ -682,6 +684,9 @@ if entitlement_check and EntitlementDecision:
         current_time = now()
         sub = get_effective_subscription(organizer, at=current_time)
 
+        plan_name = (
+            sub.tier_version.tier.name if sub and sub.tier_version else "Free"
+        )
         value = None
         if sub and sub.tier_version:
             ent = sub.tier_version.entitlements.filter(capability=capability).first()
@@ -741,7 +746,7 @@ if entitlement_check and EntitlementDecision:
                 return EntitlementDecision(
                     allowed=False,
                     reason_code="tier_restriction",
-                    message="This feature is not available on your current plan.",
+                    message=f"This feature is not available on the {plan_name} plan.",
                 )
 
         if cap_def.value_type == CapabilityValueType.INTEGER:
@@ -781,7 +786,7 @@ if entitlement_check and EntitlementDecision:
                     reason_code="tier_limit_exceeded",
                     limit=effective_limit,
                     used=past_usage if capability.endswith(".monthly") else None,
-                    message="You have reached the maximum limit for this feature on your current plan.",
+                    message=f"You have reached the maximum limit for this feature on the {plan_name} plan.",
                 )
             return EntitlementDecision(allowed=True, limit=effective_limit)
 

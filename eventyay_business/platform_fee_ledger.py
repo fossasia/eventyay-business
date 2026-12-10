@@ -15,7 +15,11 @@ from .models import (
     Subscription,
     UsageRecord,
 )
-from .services import resolve_fee_settings
+from .services import (
+    get_effective_subscription,
+    get_free_tier_version,
+    resolve_fee_settings,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -83,8 +87,6 @@ def checkout_application_fee(payment, currency_places: int) -> Decimal:
 
 
 def active_subscription_at(organizer, payment_date):
-    from .services import get_effective_subscription
-
     return get_effective_subscription(organizer, at=payment_date, ensure=False)
 
 
@@ -153,7 +155,11 @@ def record_platform_fees_for_paid_order(event, order) -> list[PlatformFeeLedgerE
         for index, payment in enumerate(payments):
             payment_date = resolve_payment_date(locked_order, payment=payment)
             subscription = active_subscription_at(organizer, payment_date)
-            tier_version = subscription.tier_version if subscription else None
+            tier_version = (
+                subscription.tier_version
+                if subscription
+                else get_free_tier_version(create=False)
+            )
             percentage, maximum_fee, is_override = resolve_fee_settings(
                 event=event,
                 order=locked_order,

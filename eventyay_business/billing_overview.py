@@ -11,6 +11,7 @@ from .free_registrations import (
     free_registration_usage_by_event,
     tier_free_registration_terms,
 )
+from .services import get_effective_subscription, get_free_tier_version
 from .models import (
     AddonPricingMode,
     AddonStatus,
@@ -55,8 +56,6 @@ def parse_month(value: str | None, reference: datetime | None = None):
 
 
 def _active_subscription(organizer, period_end):
-    from .services import get_effective_subscription
-
     return get_effective_subscription(organizer, at=period_end, ensure=False)
 
 
@@ -178,7 +177,11 @@ def _usage_estimate(organizer, subscription, period_start, period_end, totals):
             for entitlement in subscription.tier_version.entitlements.all()
         }
 
-    tier_version = subscription.tier_version if subscription else None
+    tier_version = (
+        subscription.tier_version
+        if subscription
+        else get_free_tier_version(create=False)
+    )
     _tier_allowance, free_registration_price = tier_free_registration_terms(
         tier_version
     )

@@ -734,13 +734,7 @@ class OrganizerPlanUpgradeView(
                     organizer=organizer.slug,
                 )
 
-        active_sub = (
-            Subscription.objects.filter(
-                organizer=organizer, status=SubscriptionStatus.ACTIVE
-            )
-            .select_related("tier_version__tier")
-            .first()
-        )
+        active_sub = get_effective_subscription(organizer)
 
         if (
             amount <= 0
@@ -1043,10 +1037,18 @@ class OrganizerPlanUpgradeView(
                 Organizer.objects.select_for_update().get(pk=organizer.pk)
                 active_sub = (
                     Subscription.objects.select_for_update()
-                    .filter(organizer=organizer, status=SubscriptionStatus.ACTIVE)
+                    .filter(
+                        organizer=organizer,
+                        status__in=[
+                            SubscriptionStatus.ACTIVE,
+                            SubscriptionStatus.PENDING,
+                        ],
+                    )
                     .first()
                 )
                 if active_sub:
+                    active_sub.status = SubscriptionStatus.ACTIVE
+                    active_sub.starts_at = min(active_sub.starts_at, now())
                     active_sub.tier_version = target_version
                     active_sub.billing_interval = target_interval
                     if target_currency:
@@ -1054,6 +1056,8 @@ class OrganizerPlanUpgradeView(
                     active_sub.save(
                         update_fields=[
                             "tier_version",
+                            "status",
+                            "starts_at",
                             "billing_interval",
                             "currency",
                             "updated_at",

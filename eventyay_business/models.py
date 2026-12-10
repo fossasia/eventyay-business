@@ -408,14 +408,21 @@ class Subscription(models.Model):
 
         return get_grace_period_days(self)
 
-    def is_in_grace_period(self, grace_days: Optional[int] = None) -> bool:
+    def is_in_grace_period(
+        self, grace_days: Optional[int] = None, reference: Optional[datetime] = None
+    ) -> bool:
         if self.status != SubscriptionStatus.PAST_DUE:
             return False
         if not self.past_due_since:
             return False
         if grace_days is None:
             grace_days = self.grace_period_days
-        return now() <= self.past_due_since + timedelta(days=grace_days)
+        reference = reference or now()
+        return (
+            self.past_due_since
+            <= reference
+            <= self.past_due_since + timedelta(days=grace_days)
+        )
 
     def grace_period_ends_at(
         self, grace_days: Optional[int] = None

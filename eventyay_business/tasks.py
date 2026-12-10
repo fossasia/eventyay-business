@@ -277,6 +277,7 @@ def manage_subscription_lifecycles():
                     continue
 
                 locked_sub.status = SubscriptionStatus.EXPIRED
+                locked_sub.stripe_subscription_id = None
                 locked_sub.save()
 
                 expired_count += 1
