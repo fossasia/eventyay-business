@@ -534,6 +534,13 @@ class OrganizerPlanView(
                 )
 
         ctx["subscription"] = sub
+        ctx["plan_is_free"] = sub is None or is_free_subscription(sub)
+        if ctx["plan_is_free"]:
+            ctx["plan_source"] = "free"
+        elif sub.stripe_subscription_id or not sub.ends_at:
+            ctx["plan_source"] = "paid"
+        else:
+            ctx["plan_source"] = "assigned"
 
         # Build effective entitlement values from the active subscription override
         override_dict = {}
@@ -636,6 +643,9 @@ class OrganizerPlanUpgradeView(
         current_time = now()
         active_sub = get_effective_subscription(organizer, at=current_time)
         ctx["current_subscription"] = active_sub
+        ctx["current_billing_interval"] = (
+            active_sub.billing_interval if active_sub else None
+        )
         ctx["current_tier"] = (
             active_sub.tier_version.tier
             if active_sub and active_sub.tier_version
@@ -643,14 +653,58 @@ class OrganizerPlanUpgradeView(
         )
 
         tier_list = public_tier_offers()
+        current_order = (
+            ctx["current_tier"].display_order if ctx["current_tier"] else None
+        )
         for item in tier_list:
             item["is_current"] = (
-                active_sub is not None
-                and active_sub.tier_version is not None
-                and active_sub.tier_version.tier_id == item["tier"].id
+                ctx["current_tier"] is not None
+                and ctx["current_tier"].id == item["tier"].id
             )
+            tier = item["tier"]
+            if item["is_current"]:
+                item["relation"] = "current"
+            elif current_order is None:
+                item["relation"] = "select"
+            elif tier.display_order > current_order:
+                item["relation"] = "upgrade"
+            elif tier.display_order < current_order:
+                item["relation"] = "downgrade"
+            elif tier.slug == "free":
+                item["relation"] = "downgrade"
+            elif ctx["current_tier"].slug == "free":
+                item["relation"] = "upgrade"
+            else:
+                item["relation"] = "select"
 
         ctx["tier_list"] = tier_list
+        ctx["has_downgrade_option"] = any(
+            item["relation"] == "downgrade" for item in tier_list
+        )
+
+        interval_order = {
+            BillingInterval.MONTHLY: 0,
+            BillingInterval.ANNUAL: 1,
+        }
+        seen_intervals = {}
+        for item in tier_list:
+            for price in item["prices"]:
+                if price.amount > 0 and price.billing_interval not in seen_intervals:
+                    seen_intervals[price.billing_interval] = (
+                        price.get_billing_interval_display()
+                    )
+        billing_intervals = sorted(
+            seen_intervals.items(),
+            key=lambda pair: (interval_order.get(pair[0], 99), pair[0]),
+        )
+        ctx["billing_intervals"] = billing_intervals
+        interval_keys = [key for key, _label in billing_intervals]
+        if ctx["current_billing_interval"] in interval_keys:
+            ctx["default_billing_interval"] = ctx["current_billing_interval"]
+        elif interval_keys:
+            ctx["default_billing_interval"] = interval_keys[0]
+        else:
+            ctx["default_billing_interval"] = None
         return ctx
 
     def post(self, request, *args, **kwargs):
