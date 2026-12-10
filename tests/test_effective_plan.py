@@ -139,3 +139,46 @@ def test_lifecycle_task_returns_lapsed_organizers_to_free(organizer, paid_versio
         result = manage_subscription_lifecycles()
     assert result["free_assigned"] == 1
     assert is_free_subscription(_subs(organizer).get())
+
+
+def test_lapsed_stripe_plan_is_detached_from_stripe_when_converted(
+    organizer, paid_version
+):
+    _subs(organizer).update(
+        tier_version=paid_version,
+        starts_at=now() - timedelta(days=40),
+        ends_at=now() - timedelta(days=1),
+        stripe_subscription_id="sub_lapsed",
+        past_due_since=None,
+    )
+    sub = get_effective_subscription(organizer)
+    assert is_free_subscription(sub)
+    assert not sub.stripe_subscription_id
+
+
+def test_expired_past_due_row_is_detached_so_it_cannot_be_reactivated(
+    organizer, paid_version
+):
+    _subs(organizer).update(
+        tier_version=paid_version,
+        status=SubscriptionStatus.PAST_DUE,
+        past_due_since=now() - timedelta(days=365),
+        stripe_subscription_id="sub_past_due",
+    )
+    ensure_free_subscription(organizer)
+    expired = _subs(organizer).get(status=SubscriptionStatus.EXPIRED)
+    assert not expired.stripe_subscription_id
+    assert _subs(organizer).filter(status=SubscriptionStatus.ACTIVE).count() == 1
+
+
+def test_in_grace_past_due_wins_over_free_sibling(organizer, paid_version):
+    free = _subs(organizer).get()
+    Subscription.objects.create(
+        organizer=organizer,
+        tier_version=paid_version,
+        status=SubscriptionStatus.PAST_DUE,
+        starts_at=now() - timedelta(days=30),
+        past_due_since=now() - timedelta(days=1),
+    )
+    assert free.status == SubscriptionStatus.ACTIVE
+    assert ensure_free_subscription(organizer).tier_version == paid_version

@@ -126,7 +126,7 @@
                                 <button type="button" class="btn btn-default btn-sm btn-block" disabled>
                                     {% trans "Current plan" %}
                                 </button>
-                            {% elif item.tier.slug == "free" or item.tier.display_order == 0 %}
+                            {% elif item.tier.slug == "free" %}
                                 <form method="post" action="{% url 'plugins:eventyay_business:organizer.plan.upgrade' organizer=request.organizer.slug %}" style="margin-bottom: 8px;">
                                     {% csrf_token %}
                                     <input type="hidden" name="tier_version_id" value="{{ item.version.id }}">

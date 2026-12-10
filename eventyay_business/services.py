@@ -507,9 +507,22 @@ def resolve_fee_settings(
 FREE_TIER_SLUG = "free"
 
 
-def get_free_tier_version():
-    """Return the latest published Free tier version, creating the Free tier if needed."""
+def get_free_tier_version(create=True):
+    """Return the latest published Free tier version.
+
+    With ``create=False`` nothing is written and None is returned if it is missing.
+    """
     from .models import Tier, TierStatus, TierVersion
+
+    if not create:
+        return (
+            TierVersion.objects.filter(
+                tier__slug=FREE_TIER_SLUG, published_at__isnull=False
+            )
+            .select_related("tier")
+            .order_by("-version")
+            .first()
+        )
 
     free_tier, _created = Tier.objects.get_or_create(
         slug=FREE_TIER_SLUG,
@@ -532,7 +545,8 @@ def get_free_tier_version():
         if version.published_at is None:
             version.published_at = now()
             version.save(update_fields=["published_at"])
-    seed_standard_entitlements_for_version(version)
+    if not version.entitlements.exists():
+        seed_standard_entitlements_for_version(version)
     return version
 
 
@@ -549,7 +563,7 @@ def _subscription_is_effective(subscription, at) -> bool:
     if subscription.starts_at and subscription.starts_at > at:
         return False
     if subscription.status == SubscriptionStatus.PAST_DUE:
-        return subscription.is_in_grace_period()
+        return subscription.is_in_grace_period(reference=at)
     if subscription.status != SubscriptionStatus.ACTIVE:
         return False
     return subscription.ends_at is None or subscription.ends_at >= at
@@ -581,10 +595,13 @@ def ensure_free_subscription(organizer):
     one is converted in place instead of adding a second row. Never creates charges.
     Returns None only when a plan scheduled for the future holds the only slot.
     """
+    from eventyay.base.models import Organizer
+
     from .models import Subscription, SubscriptionStatus
 
-    free_version = get_free_tier_version()
     with transaction.atomic():
+        # Serialises concurrent healing, including when no subscription row exists yet.
+        Organizer.objects.select_for_update().filter(pk=organizer.pk).first()
         current_time = now()
         locked = list(
             Subscription.objects.select_for_update()
@@ -598,14 +615,22 @@ def ensure_free_subscription(organizer):
             )
             .select_related("tier_version__tier")
         )
-        for sub in locked:
-            if _subscription_is_effective(sub, current_time):
-                return sub
 
-        lapsed_past_due = [s for s in locked if s.status == SubscriptionStatus.PAST_DUE]
-        for sub in lapsed_past_due:
-            sub.status = SubscriptionStatus.EXPIRED
-            sub.save()
+        # Past-due rows whose grace period ended no longer hold a plan. Detach them
+        # from Stripe so a late webhook cannot reactivate them next to a Free row.
+        for sub in locked:
+            if sub.status == SubscriptionStatus.PAST_DUE and not (
+                _subscription_is_effective(sub, current_time)
+            ):
+                sub.status = SubscriptionStatus.EXPIRED
+                sub.stripe_subscription_id = None
+                sub.save()
+        locked = [s for s in locked if s.status != SubscriptionStatus.EXPIRED]
+
+        effective = [s for s in locked if _subscription_is_effective(s, current_time)]
+        if effective:
+            effective.sort(key=is_free_subscription)
+            return effective[0]
 
         if any(
             s.status == SubscriptionStatus.PENDING and s.starts_at > current_time
@@ -614,6 +639,7 @@ def ensure_free_subscription(organizer):
             # A plan scheduled to start later holds the single active/pending slot.
             return None
 
+        free_version = get_free_tier_version()
         reusable = next(
             (
                 s
@@ -628,6 +654,8 @@ def ensure_free_subscription(organizer):
             reusable.starts_at = min(reusable.starts_at, current_time)
             reusable.ends_at = None
             reusable.cancel_at = None
+            reusable.stripe_subscription_id = None
+            reusable.past_due_since = None
             reusable.pending_tier_version = None
             reusable.pending_billing_interval = None
             reusable.pending_change_at = None
@@ -656,5 +684,4 @@ def get_effective_subscription(organizer, at=None, ensure=True):
     sub = find_effective_subscription(organizer, at=at)
     if sub or not ensure:
         return sub
-    ensure_free_subscription(organizer)
-    return find_effective_subscription(organizer)
+    return ensure_free_subscription(organizer)

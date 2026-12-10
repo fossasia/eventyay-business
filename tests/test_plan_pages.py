@@ -1,3 +1,4 @@
+# flake8: noqa: F811
 import pytest
 from datetime import timedelta
 from django.test import override_settings
@@ -116,3 +117,54 @@ def test_current_charges_shows_free_plan(client, lifecycle_data):
     content = _get(client, user, organizer, "organizer.current_charges")
     assert "No plan charge" in content
     assert "No billable plan price" not in content
+
+
+def test_equal_display_order_tiers_are_not_all_downgrades(client, lifecycle_data):
+    from eventyay_business.models import Tier
+
+    organizer, _ft, _fv, _fp, pro_tier, _pv, _pp, user = lifecycle_data
+    Tier.objects.filter(pk=pro_tier.pk).update(display_order=0)
+    content = _get(client, user, organizer, "organizer.plan.upgrade")
+    assert "Downgrade" not in content
+
+
+def test_post_free_on_expired_assigned_plan_does_not_schedule_past_change(
+    client, lifecycle_data
+):
+    organizer, _ft, free_version, _fp, _pt, pro_version, _pp, user = lifecycle_data
+    Subscription.objects.filter(organizer=organizer).update(
+        tier_version=pro_version,
+        starts_at=now() - timedelta(days=40),
+        ends_at=now() - timedelta(days=1),
+    )
+    client.force_login(user)
+    response = client.post(
+        reverse(
+            "plugins:eventyay_business:organizer.plan.upgrade",
+            kwargs={"organizer": organizer.slug},
+        ),
+        {"tier_version_id": free_version.id},
+    )
+    assert response.status_code == 302
+    sub = Subscription.objects.get(organizer=organizer)
+    assert sub.tier_version == free_version
+    assert sub.pending_tier_version is None
+
+
+def test_post_paid_plan_over_future_pending_row_does_not_crash(client, lifecycle_data):
+    organizer, _ft, free_version, _fp, _pt, pro_version, _pp, user = lifecycle_data
+    Subscription.objects.filter(organizer=organizer).update(
+        tier_version=pro_version,
+        status=SubscriptionStatus.PENDING,
+        starts_at=now() + timedelta(days=3),
+    )
+    client.force_login(user)
+    response = client.post(
+        reverse(
+            "plugins:eventyay_business:organizer.plan.upgrade",
+            kwargs={"organizer": organizer.slug},
+        ),
+        {"tier_version_id": free_version.id},
+    )
+    assert response.status_code == 302
+    assert Subscription.objects.filter(organizer=organizer).count() == 1

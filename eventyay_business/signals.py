@@ -150,7 +150,9 @@ if platform_fee_policy and PlatformFeePolicy:
             sender.organizer, at=payment_date, ensure=False
         )
         tier_version = (
-            subscription.tier_version if subscription else get_free_tier_version()
+            subscription.tier_version
+            if subscription
+            else get_free_tier_version(create=False)
         )
         fee_percent, maximum_fee, is_override = resolve_fee_settings(
             event=sender,
@@ -660,7 +662,7 @@ if entitlement_check and EntitlementDecision:
         sender, capability: str, event=None, quantity: int = 1, **kwargs
     ):
         from .capabilities import CapabilityValueType, get_capability
-        from .models import Subscription, SubscriptionStatus
+        from .models import SubscriptionStatus
 
         # Platform administrators always retain access
         user = kwargs.get("user")
@@ -682,9 +684,7 @@ if entitlement_check and EntitlementDecision:
         current_time = now()
         sub = get_effective_subscription(organizer, at=current_time)
 
-        plan_name = (
-            sub.tier_version.tier.name if sub and sub.tier_version else "Free"
-        )
+        plan_name = sub.tier_version.tier.name if sub and sub.tier_version else "Free"
         value = None
         if sub and sub.tier_version:
             ent = sub.tier_version.entitlements.filter(capability=capability).first()

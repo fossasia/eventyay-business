@@ -537,7 +537,7 @@ class OrganizerPlanView(
         ctx["plan_is_free"] = sub is None or is_free_subscription(sub)
         if ctx["plan_is_free"]:
             ctx["plan_source"] = "free"
-        elif sub.stripe_subscription_id:
+        elif sub.stripe_subscription_id or not sub.ends_at:
             ctx["plan_source"] = "paid"
         else:
             ctx["plan_source"] = "assigned"
@@ -650,20 +650,29 @@ class OrganizerPlanUpgradeView(
         )
 
         tier_list = public_tier_offers()
-        current_order = ctx["current_tier"].display_order if ctx["current_tier"] else None
+        current_order = (
+            ctx["current_tier"].display_order if ctx["current_tier"] else None
+        )
         for item in tier_list:
             item["is_current"] = (
                 ctx["current_tier"] is not None
                 and ctx["current_tier"].id == item["tier"].id
             )
+            tier = item["tier"]
             if item["is_current"]:
                 item["relation"] = "current"
             elif current_order is None:
                 item["relation"] = "select"
-            elif item["tier"].display_order > current_order:
+            elif tier.display_order > current_order:
+                item["relation"] = "upgrade"
+            elif tier.display_order < current_order:
+                item["relation"] = "downgrade"
+            elif tier.slug == "free":
+                item["relation"] = "downgrade"
+            elif ctx["current_tier"].slug == "free":
                 item["relation"] = "upgrade"
             else:
-                item["relation"] = "downgrade"
+                item["relation"] = "select"
 
         ctx["tier_list"] = tier_list
         return ctx
@@ -749,13 +758,7 @@ class OrganizerPlanUpgradeView(
                     organizer=organizer.slug,
                 )
 
-        active_sub = (
-            Subscription.objects.filter(
-                organizer=organizer, status=SubscriptionStatus.ACTIVE
-            )
-            .select_related("tier_version__tier")
-            .first()
-        )
+        active_sub = get_effective_subscription(organizer)
 
         if (
             amount <= 0
@@ -1058,10 +1061,18 @@ class OrganizerPlanUpgradeView(
                 Organizer.objects.select_for_update().get(pk=organizer.pk)
                 active_sub = (
                     Subscription.objects.select_for_update()
-                    .filter(organizer=organizer, status=SubscriptionStatus.ACTIVE)
+                    .filter(
+                        organizer=organizer,
+                        status__in=[
+                            SubscriptionStatus.ACTIVE,
+                            SubscriptionStatus.PENDING,
+                        ],
+                    )
                     .first()
                 )
                 if active_sub:
+                    active_sub.status = SubscriptionStatus.ACTIVE
+                    active_sub.starts_at = min(active_sub.starts_at, now())
                     active_sub.tier_version = target_version
                     active_sub.billing_interval = target_interval
                     if target_currency:
@@ -1069,6 +1080,8 @@ class OrganizerPlanUpgradeView(
                     active_sub.save(
                         update_fields=[
                             "tier_version",
+                            "status",
+                            "starts_at",
                             "billing_interval",
                             "currency",
                             "updated_at",
