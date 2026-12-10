@@ -19,10 +19,9 @@ from .models import (
     OrganizerAddon,
     PlatformFeeLedgerEntry,
     PlatformFeeLedgerEntryType,
-    Subscription,
-    SubscriptionStatus,
     UsageRecord,
 )
+from .services import get_effective_subscription, get_free_tier_version
 
 ZERO = Decimal("0.00")
 
@@ -55,18 +54,7 @@ def parse_month(value: str | None, reference: datetime | None = None):
 
 
 def _active_subscription(organizer, period_end):
-    return (
-        Subscription.objects.filter(
-            organizer=organizer,
-            status__in=[SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE],
-            starts_at__lte=period_end,
-        )
-        .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=period_end))
-        .select_related("tier_version__tier")
-        .prefetch_related("tier_version__prices", "tier_version__entitlements")
-        .order_by("-starts_at", "-id")
-        .first()
-    )
+    return get_effective_subscription(organizer, at=period_end, ensure=False)
 
 
 def _add_amount(totals, currency, category, amount):
@@ -187,7 +175,11 @@ def _usage_estimate(organizer, subscription, period_start, period_end, totals):
             for entitlement in subscription.tier_version.entitlements.all()
         }
 
-    tier_version = subscription.tier_version if subscription else None
+    tier_version = (
+        subscription.tier_version
+        if subscription
+        else get_free_tier_version(create=False)
+    )
     _tier_allowance, free_registration_price = tier_free_registration_terms(
         tier_version
     )
