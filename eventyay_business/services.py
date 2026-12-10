@@ -595,9 +595,13 @@ def ensure_free_subscription(organizer):
     one is converted in place instead of adding a second row. Never creates charges.
     Returns None only when a plan scheduled for the future holds the only slot.
     """
+    from eventyay.base.models import Organizer
+
     from .models import Subscription, SubscriptionStatus
 
     with transaction.atomic():
+        # Serialises concurrent healing, including when no subscription row exists yet.
+        Organizer.objects.select_for_update().filter(pk=organizer.pk).first()
         current_time = now()
         locked = list(
             Subscription.objects.select_for_update()

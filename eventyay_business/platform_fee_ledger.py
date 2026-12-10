@@ -12,7 +12,6 @@ from eventyay.base.models import Order, OrderPayment, OrderRefund
 from .models import (
     PlatformFeeLedgerEntry,
     PlatformFeeLedgerEntryType,
-    Subscription,
     UsageRecord,
 )
 from .services import (

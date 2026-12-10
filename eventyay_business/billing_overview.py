@@ -11,7 +11,6 @@ from .free_registrations import (
     free_registration_usage_by_event,
     tier_free_registration_terms,
 )
-from .services import get_effective_subscription, get_free_tier_version
 from .models import (
     AddonPricingMode,
     AddonStatus,
@@ -20,10 +19,9 @@ from .models import (
     OrganizerAddon,
     PlatformFeeLedgerEntry,
     PlatformFeeLedgerEntryType,
-    Subscription,
-    SubscriptionStatus,
     UsageRecord,
 )
+from .services import get_effective_subscription, get_free_tier_version
 
 ZERO = Decimal("0.00")
 

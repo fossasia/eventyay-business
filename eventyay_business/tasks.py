@@ -193,6 +193,8 @@ def manage_subscription_lifecycles():
     2. Expire past-due subscriptions where the configured grace period has ended.
     Invalidates entitlement cache and emits lifecycle signals.
     """
+    from eventyay.base.models import Organizer
+
     from .models import (
         AddonPricingMode,
         AddonStatus,
@@ -215,7 +217,6 @@ def manage_subscription_lifecycles():
         invalidate_entitlement_cache,
     )
     from .signals import subscription_expired
-    from eventyay.base.models import Organizer
 
     current_time = now()
     downgraded_count = 0
