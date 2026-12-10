@@ -21,7 +21,7 @@
                 <i class="fa fa-file-text-o"></i> {% trans "Invoices" %}
             </a>
             <a href="{% url 'plugins:eventyay_business:organizer.plan.upgrade' organizer=request.organizer.slug %}" class="btn btn-default btn-xs pull-right">
-                <i class="fa fa-arrow-up"></i> {% trans "Change / Upgrade Plan" %}
+                <i class="fa fa-arrow-up"></i> {% if plan_is_free %}{% trans "Upgrade plan" %}{% else %}{% trans "Change plan" %}{% endif %}
             </a>
             {% if subscription and subscription.tier_version.tier.slug != "free" and not subscription.has_scheduled_downgrade %}
                 <button type="button" class="btn btn-danger btn-xs pull-right" style="margin-right: 8px;" data-toggle="modal" data-target="#cancelSubscriptionModal">
@@ -62,21 +62,52 @@
                     </div>
                 {% endif %}
 
-                <p>
-                    <strong>{% trans "Plan:" %}</strong> {{ subscription.tier_version.tier.name }} (v{{ subscription.tier_version.version }})<br>
-                    <strong>{% trans "Status:" %}</strong> {{ subscription.get_status_display }}<br>
-                    <strong>{% trans "Started:" %}</strong> {{ subscription.starts_at|date:"SHORT_DATE_FORMAT" }}
-                    {% if subscription.ends_at %}
-                        <br><strong>{% trans "Renews / Ends:" %}</strong> {{ subscription.ends_at|date:"SHORT_DATE_FORMAT" }}
+                {% if plan_is_free %}
+                    <p class="lead" style="margin-bottom: 5px;">
+                        {% trans "Current plan:" %} <strong>{{ subscription.tier_version.tier.name }}</strong>
+                    </p>
+                    <p>
+                        {% blocktrans trimmed %}
+                            You are currently using the Free plan. Upgrade your plan to access additional features and higher usage limits.
+                        {% endblocktrans %}
+                    </p>
+                {% else %}
+                    <p>
+                        <strong>{% trans "Current plan:" %}</strong> {{ subscription.tier_version.tier.name }}
+                        {% if plan_source == "assigned" %}
+                            <span class="label label-info">{% trans "Assigned by Eventyay" %}</span>
+                        {% endif %}
+                        <br>
+                        <strong>{% trans "Status:" %}</strong> {{ subscription.get_status_display }}<br>
+                        <strong>{% trans "Started:" %}</strong> {{ subscription.starts_at|date:"SHORT_DATE_FORMAT" }}
+                        {% if subscription.ends_at %}
+                            <br>
+                            {% if plan_source == "assigned" %}
+                                <strong>{% trans "Valid until:" %}</strong>
+                            {% else %}
+                                <strong>{% trans "Renews / Ends:" %}</strong>
+                            {% endif %}
+                            {{ subscription.ends_at|date:"SHORT_DATE_FORMAT" }}
+                        {% endif %}
+                    </p>
+                    {% if plan_source == "assigned" and subscription.ends_at %}
+                        <p class="text-muted">
+                            {% trans "After this date your organization moves to the Free plan unless you choose another plan." %}
+                        </p>
                     {% endif %}
-                </p>
-                {% if subscription.tier_version.tier.description %}
-                    <p class="text-muted">{{ subscription.tier_version.tier.description }}</p>
+                    {% if subscription.tier_version.tier.description %}
+                        <p class="text-muted">{{ subscription.tier_version.tier.description }}</p>
+                    {% endif %}
                 {% endif %}
             {% else %}
-                <div class="alert alert-warning">
-                    {% trans "No active subscription found. You are currently operating without an assigned plan." %}
-                </div>
+                <p class="lead" style="margin-bottom: 5px;">
+                    {% trans "Current plan:" %} <strong>{% trans "Free" %}</strong>
+                </p>
+                <p>
+                    {% blocktrans trimmed %}
+                        You are currently using the Free plan. Upgrade your plan to access additional features and higher usage limits.
+                    {% endblocktrans %}
+                </p>
             {% endif %}
         </div>
     </div>
@@ -302,7 +333,7 @@
         </summary>
         <div class="panel panel-default" style="margin-top: -1px; border-top: 0;">
             <p class="panel-body text-muted" style="margin: 0; padding: 10px 15px; border-bottom: 1px solid #ddd;">
-                {% trans "These are the features and limits included in your current plan. They control what your team and attendees can do." %}
+                {% blocktrans with plan_name=subscription.tier_version.tier.name|default:_('Free') %}These are the features and limits included in your {{ plan_name }} plan. They control what your team and attendees can do.{% endblocktrans %}
             </p>
             <table class="table table-striped" style="margin: 0;">
                 <thead>

@@ -100,8 +100,20 @@
             · {{ plan.interval }}
             · {{ plan.amount|floatformat:2 }} {{ plan.currency }}
         </p>
+    {% elif subscription %}
+        <p>
+            <strong>{{ subscription.tier_version.tier.name }}</strong>
+            {% if subscription.tier_version.tier.slug == "free" %}
+                · {% trans "No plan charge. The Free plan does not need a payment method." %}
+            {% else %}
+                · {% trans "No plan charge falls in this billing period." %}
+            {% endif %}
+        </p>
     {% else %}
-        <p class="text-muted">{% trans "No billable plan price was found for this period." %}</p>
+        <p>
+            <strong>{% trans "Free" %}</strong>
+            · {% trans "No plan charge. The Free plan does not need a payment method." %}
+        </p>
     {% endif %}
     {% if addons %}
         <div class="table-responsive">

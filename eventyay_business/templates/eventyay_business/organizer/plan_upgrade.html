@@ -2,14 +2,14 @@
 {% load i18n %}
 {% load static %}
 
-{% block title %}{% trans "Change / Upgrade Plan" %}{% endblock %}
+{% block title %}{% trans "Plans" %}{% endblock %}
 
 {% block inner %}
     <div class="page-header">
         <a href="{% url 'plugins:eventyay_business:organizer.plan' organizer=request.organizer.slug %}" class="btn btn-default pull-right">
             <i class="fa fa-arrow-left"></i> {% trans "Back to Plan & Usage" %}
         </a>
-        <h1>{% trans "Change / Upgrade Plan" %}</h1>
+        <h1>{% trans "Plans" %}</h1>
     </div>
 
     {% if current_tier %}
@@ -56,7 +56,7 @@
                         </h3>
                         {% if item.is_current %}
                             <span class="label label-success" style="margin-top: 5px; display: inline-block;">
-                                <i class="fa fa-check"></i> {% trans "Current Plan" %}
+                                <i class="fa fa-check"></i> {% trans "Current plan" %}
                             </span>
                         {% endif %}
                     </div>
@@ -92,11 +92,25 @@
                                         <div class="col-xs-5 text-right">
                                             {% if item.is_current %}
                                                 <button type="button" class="btn btn-default btn-sm btn-block" disabled>
-                                                    {% trans "Current" %}
+                                                    {% trans "Current plan" %}
                                                 </button>
                                             {% elif price.amount > 0 %}
-                                                <button type="submit" class="btn btn-primary btn-sm btn-block">
-                                                    <i class="fa fa-credit-card"></i> {% trans "Select" %}
+                                                {% if item.relation == "downgrade" %}
+                                                    <button type="submit" class="btn btn-default btn-sm btn-block">
+                                                        <i class="fa fa-arrow-down"></i> {% trans "Downgrade" %}
+                                                    </button>
+                                                {% elif item.relation == "upgrade" %}
+                                                    <button type="submit" class="btn btn-primary btn-sm btn-block">
+                                                        <i class="fa fa-arrow-up"></i> {% trans "Upgrade" %}
+                                                    </button>
+                                                {% else %}
+                                                    <button type="submit" class="btn btn-primary btn-sm btn-block">
+                                                        <i class="fa fa-credit-card"></i> {% trans "Select" %}
+                                                    </button>
+                                                {% endif %}
+                                            {% elif item.relation == "downgrade" %}
+                                                <button type="submit" class="btn btn-default btn-sm btn-block">
+                                                    <i class="fa fa-arrow-down"></i> {% trans "Downgrade to Free" %}
                                                 </button>
                                             {% else %}
                                                 <button type="submit" class="btn btn-success btn-sm btn-block">
@@ -110,7 +124,7 @@
                         {% else %}
                             {% if item.is_current %}
                                 <button type="button" class="btn btn-default btn-sm btn-block" disabled>
-                                    {% trans "Current" %}
+                                    {% trans "Current plan" %}
                                 </button>
                             {% elif item.tier.slug == "free" or item.tier.display_order == 0 %}
                                 <form method="post" action="{% url 'plugins:eventyay_business:organizer.plan.upgrade' organizer=request.organizer.slug %}" style="margin-bottom: 8px;">
@@ -121,9 +135,11 @@
                                             <strong>{% trans "Free" %}</strong>
                                             <span class="text-muted" style="font-size: 11px; display: block;">{% trans "Always free — no credit card required" %}</span>
                                         </div>
-                                        <button type="submit" class="btn btn-default btn-sm btn-block">
-                                            <i class="fa fa-arrow-down"></i> {% trans "Downgrade to Free" %}
-                                        </button>
+                                        {% if item.relation == "downgrade" %}
+                                            <button type="submit" class="btn btn-default btn-sm btn-block">
+                                                <i class="fa fa-arrow-down"></i> {% trans "Downgrade to Free" %}
+                                            </button>
+                                        {% endif %}
                                     </div>
                                 </form>
                             {% else %}

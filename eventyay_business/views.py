@@ -534,6 +534,13 @@ class OrganizerPlanView(
                 )
 
         ctx["subscription"] = sub
+        ctx["plan_is_free"] = sub is None or is_free_subscription(sub)
+        if ctx["plan_is_free"]:
+            ctx["plan_source"] = "free"
+        elif sub.stripe_subscription_id:
+            ctx["plan_source"] = "paid"
+        else:
+            ctx["plan_source"] = "assigned"
 
         # Build effective entitlement values from the active subscription override
         override_dict = {}
@@ -643,12 +650,20 @@ class OrganizerPlanUpgradeView(
         )
 
         tier_list = public_tier_offers()
+        current_order = ctx["current_tier"].display_order if ctx["current_tier"] else None
         for item in tier_list:
             item["is_current"] = (
-                active_sub is not None
-                and active_sub.tier_version is not None
-                and active_sub.tier_version.tier_id == item["tier"].id
+                ctx["current_tier"] is not None
+                and ctx["current_tier"].id == item["tier"].id
             )
+            if item["is_current"]:
+                item["relation"] = "current"
+            elif current_order is None:
+                item["relation"] = "select"
+            elif item["tier"].display_order > current_order:
+                item["relation"] = "upgrade"
+            else:
+                item["relation"] = "downgrade"
 
         ctx["tier_list"] = tier_list
         return ctx
