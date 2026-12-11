@@ -33,7 +33,6 @@
         </div>
 
         {% include "eventyay_business/pricing/_billing_interval.html" %}
-        {% include "eventyay_business/pricing/_quantity_options.html" %}
 
         <div class="plan-voucher-inline" id="plan-voucher"
              data-quote-url="{% url 'plugins:eventyay_business:organizer.voucher.quote' organizer=request.organizer.slug %}"
@@ -52,7 +51,7 @@
     </div>
 
     {% if tier_list %}
-        <div class="plan-tier-grid" id="plan-tier-grid" data-quantity-display="{{ comparison.quantity_display }}">
+        <div class="plan-tier-grid">
             {% for item in tier_list %}
                 <article class="plan-tier-card{% if item.is_current %} plan-tier-current{% endif %}">
                     {% include "eventyay_business/pricing/_tier_header.html" %}

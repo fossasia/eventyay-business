@@ -4,12 +4,14 @@ from datetime import timedelta
 from django.test import override_settings
 from django.urls import reverse
 from django.utils.timezone import now
+from eventyay.base.settings import GlobalSettingsObject
 
 from eventyay_business.models import (
     Subscription,
     SubscriptionStatus,
     TierEntitlement,
 )
+from eventyay_business.pricing import PLAN_QUANTITY_DISPLAY_SETTING, PlanQuantityDisplay
 from tests.test_subscription_lifecycle import lifecycle_data  # noqa: F401
 
 pytestmark = [
@@ -243,3 +245,12 @@ def test_organizer_cards_show_the_same_plan_comparison(client, lifecycle_data):
     assert "2 admin seats" in content
     assert "6 admin seats" in content
     assert "plan_pricing.css" in content
+    assert 'id="plan-quantity-display"' not in content
+
+    GlobalSettingsObject().settings.set(
+        PLAN_QUANTITY_DISPLAY_SETTING, PlanQuantityDisplay.RELATIVE
+    )
+    content = _get(client, user, organizer, "organizer.plan.upgrade")
+    assert f"3× the allowance in {free_tier.name}" in content
+    assert "6 admin seats" not in content
+    assert 'id="plan-quantity-display"' not in content

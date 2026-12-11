@@ -1320,20 +1320,10 @@ class GlobalBusinessSettingsForm(SettingsForm):
                         forms.ChoiceField(
                             required=False,
                             choices=PlanQuantityDisplay.choices,
-                            label=_("Plan allowance display"),
+                            label=_("Show allowances as"),
                             help_text=_(
-                                "Applies to both pricing pages. Multipliers compare allowances with the "
-                                "previous plan. Exact values appear when a multiplier is unavailable."
-                            ),
-                        ),
-                    ),
-                    (
-                        "business_pricing_allow_quantity_switching",
-                        forms.BooleanField(
-                            required=False,
-                            label=_("Let visitors switch the allowance display"),
-                            help_text=_(
-                                "Visitors can choose exact allowances, multipliers, or both where comparisons are available."
+                                "Sets the allowance format for viewers on both pricing pages. Multipliers compare "
+                                "allowances with the previous plan. Exact values appear when a multiplier is unavailable."
                             ),
                         ),
                     ),

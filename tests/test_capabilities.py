@@ -13,7 +13,7 @@ from eventyay_business.capabilities import (
 )
 from eventyay_business.forms import TierEntitlementForm
 from eventyay_business.models import TierEntitlement
-from eventyay_business.pricing import compare_plan_features
+from eventyay_business.pricing import PlanQuantityDisplay, compare_plan_features
 
 
 @pytest.mark.parametrize(
@@ -45,7 +45,7 @@ def test_beta_entitlements_are_marked_in_admin_choices_and_pricing(name):
         {
             "item": {
                 "organizer_features": compare_plan_features(
-                    [entitlement], [], show_multipliers=False, show_exact=True
+                    [entitlement], [], PlanQuantityDisplay.EXACT
                 ),
                 "developer_features": [],
             },

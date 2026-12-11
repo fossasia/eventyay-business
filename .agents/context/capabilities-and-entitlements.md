@@ -33,7 +33,7 @@ order. Each card shows the changes from the previous visible tier, including
 reduced allowances and removed benefits. The first card lists what it includes.
 Under **Business settings → Pricing Page**, admins can switch both surfaces to
 full feature lists, show feature descriptions, and choose exact allowances,
-multipliers, or both. Admins can let viewers switch between those formats.
+multipliers, or both. Both surfaces use the format selected by the platform admin.
 Multipliers compare configured limits, and do not use an
 organizer's metered usage. Prices and fees retain their exact values.
 

@@ -32,19 +32,3 @@ export function initBillingIntervalToggle() {
 }
 
 initBillingIntervalToggle();
-
-function initQuantityDisplay() {
-    const select = document.getElementById('plan-quantity-display');
-    const grid = document.getElementById('plan-tier-grid');
-    const options = document.querySelector('[data-quantity-options]');
-    if (!select || !grid || !options) return;
-
-    const applyDisplay = () => {
-        grid.dataset.quantityDisplay = select.value;
-    };
-    select.addEventListener('change', applyDisplay);
-    applyDisplay();
-    options.hidden = false;
-}
-
-initQuantityDisplay();

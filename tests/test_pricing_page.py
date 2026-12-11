@@ -231,7 +231,6 @@ def test_settings_form_saves_pricing_page_options():
     assert plan_comparison_settings() == {
         "compare_plans": True,
         "show_feature_descriptions": True,
-        "allow_quantity_switching": False,
         "quantity_display": PlanQuantityDisplay.BOTH,
     }
 
@@ -339,7 +338,6 @@ def test_public_pricing_compares_successive_public_plans(
     set_visibility(PricingPageVisibility.EVERYONE)
     settings = GlobalSettingsObject().settings
     settings.set(PLAN_QUANTITY_DISPLAY_SETTING, display)
-    settings.set("business_pricing_allow_quantity_switching", False)
 
     # Create the tiers out of order and include an unpublished version.
     for name, order, seats, jitsi in (
@@ -388,12 +386,7 @@ def test_public_pricing_compares_successive_public_plans(
     assert "Spatial Networking Lounge" not in content
     assert "line-through" not in content
 
-    settings.set("business_pricing_allow_quantity_switching", True)
-    content = client.get(pricing_url).content.decode()
-    assert 'id="plan-quantity-display"' in content
-    assert f'data-quantity-display="{display}"' in content
-    assert "8 admin seats" in content
-    assert "4× the allowance in Standard" in content
+    assert 'id="plan-quantity-display"' not in content
 
     settings.set("business_pricing_compare_plans", False)
     content = client.get(pricing_url).content.decode()

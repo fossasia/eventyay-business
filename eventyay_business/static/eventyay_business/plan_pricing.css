@@ -36,27 +36,6 @@
   box-shadow: 0 1px 4px #173b5929;
 }
 
-.plan-quantity-options:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-
-.plan-quantity-options label {
-  margin: 0;
-}
-
-.plan-quantity-options select {
-  width: auto;
-  max-width: 100%;
-}
-
-.plan-tier-grid[data-quantity-display="exact"] [data-quantity-multiplier],
-.plan-tier-grid[data-quantity-display="relative"] [data-quantity-exact] {
-  display: none;
-}
-
 .plan-tier-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));

@@ -11,11 +11,11 @@
         <div class="plan-feature-label">
           <span>{{ feature.entitlement.capability_label }}</span>
           {% if feature.value %}
-            <strong{% if feature.multiplier %} data-quantity-exact{% endif %}>{{ feature.value }}</strong>
+            <strong>{{ feature.value }}</strong>
           {% endif %}
         </div>
         {% if feature.multiplier %}
-          <div class="plan-feature-multiplier" data-quantity-multiplier>
+          <div class="plan-feature-multiplier">
             {% blocktranslate with ratio=feature.multiplier|floatformat:"-2" previous=item.previous_tier.name %}{{ ratio }}× the allowance in {{ previous }}{% endblocktranslate %}
           </div>
         {% endif %}

@@ -35,13 +35,12 @@
 
     {% if page.show_tiers %}
         {% if tier_list %}
-            {% if billing_intervals|length > 1 or quantity_options %}
+            {% if billing_intervals|length > 1 %}
                 <div class="plan-public-controls">
                     {% include "eventyay_business/pricing/_billing_interval.html" %}
-                    {% include "eventyay_business/pricing/_quantity_options.html" %}
                 </div>
             {% endif %}
-            <div class="plan-tier-grid" id="plan-tier-grid" data-quantity-display="{{ comparison.quantity_display }}">
+            <div class="plan-tier-grid">
                 {% for item in tier_list %}
                     <article class="plan-tier-card">
                         {% include "eventyay_business/pricing/_tier_header.html" %}

@@ -50,7 +50,6 @@ PLAN_QUANTITY_DISPLAY_SETTING = "business_pricing_quantity_display"
 PLAN_COMPARISON_SWITCHES = {
     "business_pricing_compare_plans": True,
     "business_pricing_show_feature_descriptions": False,
-    "business_pricing_allow_quantity_switching": True,
 }
 
 
@@ -143,8 +142,7 @@ def feature_comparison_key(entitlement: TierEntitlement) -> tuple:
 def compare_plan_features(
     entitlements: list[TierEntitlement],
     previous_entitlements: list[TierEntitlement],
-    show_multipliers: bool,
-    show_exact: bool,
+    quantity_display: str,
 ) -> list[PlanFeature]:
     previous = {ent.capability: ent for ent in previous_entitlements}
     features = []
@@ -178,7 +176,7 @@ def compare_plan_features(
                 and capability.value_type == CapabilityValueType.INTEGER
             ):
                 exception = value < earlier_value
-                if show_multipliers and earlier_value > 0:
+                if quantity_display != PlanQuantityDisplay.EXACT and earlier_value > 0:
                     ratio = Decimal(value) / earlier_value
                     if ratio >= Decimal("0.01"):
                         multiplier = ratio
@@ -191,7 +189,7 @@ def compare_plan_features(
                 exception = True
 
         value_label = ent.formatted_display_value
-        if multiplier is not None and not show_exact:
+        if multiplier is not None and quantity_display == PlanQuantityDisplay.RELATIVE:
             value_label = ""
         features.append(PlanFeature(ent, value_label, multiplier, exception))
 
@@ -225,8 +223,6 @@ def public_tier_offers(comparison: dict) -> list[dict]:
             )
         )
     )
-    allow_switching = comparison["allow_quantity_switching"]
-    display = comparison["quantity_display"]
     offers = []
     previous_tier = None
     previous_entitlements = []
@@ -243,8 +239,7 @@ def public_tier_offers(comparison: dict) -> list[dict]:
         features = compare_plan_features(
             entitlements,
             previous_entitlements,
-            show_multipliers=allow_switching or display != PlanQuantityDisplay.EXACT,
-            show_exact=allow_switching or display != PlanQuantityDisplay.RELATIVE,
+            comparison["quantity_display"],
         )
         offers.append(
             {
@@ -263,7 +258,6 @@ def public_tier_offers(comparison: dict) -> list[dict]:
                 ],
                 "previous_tier": previous_tier,
                 "has_exceptions": any(row.exception for row in features),
-                "has_multipliers": any(row.multiplier is not None for row in features),
             }
         )
         if comparison["compare_plans"]:
@@ -282,16 +276,6 @@ def offer_billing_intervals(offers: list[dict]) -> list[tuple[str, str]]:
     return [
         (value, label) for value, label in BillingInterval.choices if value in available
     ]
-
-
-def offer_quantity_options(
-    comparison: dict, offers: list[dict]
-) -> list[tuple[str, str]]:
-    if comparison["allow_quantity_switching"] and any(
-        offer["has_multipliers"] for offer in offers
-    ):
-        return PlanQuantityDisplay.choices
-    return []
 
 
 def is_platform_admin(request: HttpRequest) -> bool:
@@ -345,8 +329,6 @@ class BusinessPricingView(TemplateView):
             ]
         context["comparison"] = comparison
         context["tier_list"] = tier_list
-        if page["show_features"]:
-            context["quantity_options"] = offer_quantity_options(comparison, tier_list)
         intervals = offer_billing_intervals(tier_list)
         context["billing_intervals"] = intervals
         context["default_billing_interval"] = intervals[0][0] if intervals else None
