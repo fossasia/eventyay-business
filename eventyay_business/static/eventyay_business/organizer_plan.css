@@ -24,36 +24,6 @@
   color: #333;
 }
 
-.plan-interval-toggle {
-  display: inline-flex;
-  background: #e9ecef;
-  border-radius: 4px;
-  padding: 3px;
-  gap: 2px;
-}
-
-.plan-interval-btn {
-  border: 0;
-  background: transparent;
-  color: #555;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 14px;
-  border-radius: 3px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.plan-interval-btn:hover {
-  color: #222;
-}
-
-.plan-interval-btn.is-active {
-  background: #fff;
-  color: #2e6da4;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-
 .plan-voucher-inline {
   margin: 0;
   min-width: 240px;
@@ -70,92 +40,6 @@
 
 .plan-voucher-inline .help-block:empty {
   display: none;
-}
-
-.plan-tier-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-  align-items: start;
-  margin-bottom: 20px;
-}
-
-.plan-tier-card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  margin-bottom: 0;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.plan-tier-card > .panel-heading {
-  flex: 0 0 auto;
-  padding: 16px 16px 12px;
-  min-height: 76px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.plan-tier-card > .panel-body {
-  display: block;
-  min-height: 0;
-  flex: 1 1 auto;
-  padding: 16px;
-}
-
-.plan-tier-description {
-  min-height: 40px;
-  font-size: 13px;
-  line-height: 1.45;
-  margin: 0 0 14px;
-  text-align: center;
-}
-
-.plan-tier-pricing {
-  background: #fafafa;
-  border: 1px solid #eceff1;
-  border-radius: 4px;
-  padding: 14px 12px;
-  margin-bottom: 16px;
-  text-align: center;
-}
-
-.plan-price-form {
-  margin: 0;
-}
-
-.plan-price-form + .plan-price-form:not([hidden]) {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #e5e5e5;
-}
-
-.plan-price-amount {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: #222;
-}
-
-.plan-price-interval {
-  font-size: 12px;
-  color: #666;
-  margin-top: 2px;
-  margin-bottom: 10px;
-}
-
-.plan-price-voucher {
-  font-size: 12px;
-  margin: -4px 0 10px;
-}
-
-.plan-price-cta {
-  width: 100%;
-  white-space: nowrap;
 }
 
 .plan-billing-note {

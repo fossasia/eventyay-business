@@ -15,13 +15,17 @@ from eventyay_business.models import (
     AddonPricingMode,
     BillingInterval,
     Tier,
+    TierEntitlement,
     TierPrice,
     TierStatus,
     TierVersion,
 )
 from eventyay_business.pricing import (
+    PLAN_QUANTITY_DISPLAY_SETTING,
     PRICING_PAGE_VISIBILITY_SETTING,
+    PlanQuantityDisplay,
     PricingPageVisibility,
+    plan_comparison_settings,
     pricing_page_settings,
     pricing_page_visibility,
 )
@@ -123,6 +127,29 @@ def test_public_pricing_page_lists_published_public_tiers_and_addons(
 
 @pytest.mark.django_db
 @override_settings(SITE_URL="https://testserver")
+def test_public_pricing_offers_both_billing_intervals(
+    client, published_tiers, pricing_url
+):
+    set_visibility(PricingPageVisibility.EVERYONE)
+    TierPrice.objects.create(
+        tier_version=TierVersion.objects.get(tier__slug="plus"),
+        billing_interval=BillingInterval.ANNUAL,
+        amount=Decimal("690.00"),
+        currency="EUR",
+    )
+
+    content = client.get(pricing_url).content.decode()
+
+    for interval in ("monthly", "annual"):
+        assert f'data-interval-option="{interval}"' in content
+        assert f'data-billing-interval="{interval}"' in content
+    assert 'data-default-interval="monthly"' in content
+    assert "69.00 EUR" in content
+    assert "690.00 EUR" in content
+
+
+@pytest.mark.django_db
+@override_settings(SITE_URL="https://testserver")
 def test_hidden_pricing_page_is_not_found_for_visitors(
     client, published_tiers, pricing_url
 ):
@@ -180,6 +207,9 @@ def test_settings_form_saves_pricing_page_options():
             "business_pricing_title": "Plans for every event",
             "business_pricing_intro": "Simple, transparent pricing.",
             "business_pricing_show_tiers": "on",
+            "business_pricing_compare_plans": "on",
+            "business_pricing_show_feature_descriptions": "on",
+            PLAN_QUANTITY_DISPLAY_SETTING: PlanQuantityDisplay.BOTH,
             "business_pricing_show_signup_button": "on",
             "business_pricing_signup_label": "Start free",
             "business_pricing_signup_url": "/common/",
@@ -198,6 +228,12 @@ def test_settings_form_saves_pricing_page_options():
     assert page["show_features"] is False
     assert page["signup_url"] == "/common/"
     assert page["footer_note"] == "Prices exclude VAT."
+    assert plan_comparison_settings() == {
+        "compare_plans": True,
+        "show_feature_descriptions": True,
+        "allow_quantity_switching": False,
+        "quantity_display": PlanQuantityDisplay.BOTH,
+    }
 
 
 @pytest.mark.django_db
@@ -285,3 +321,81 @@ def test_signed_in_organiser_goes_to_plan_purchase(
         )
         in content
     )
+
+
+@pytest.mark.django_db
+@override_settings(SITE_URL="https://testserver")
+@pytest.mark.parametrize(
+    ("display", "exact", "relative"),
+    [
+        (PlanQuantityDisplay.EXACT, True, False),
+        (PlanQuantityDisplay.RELATIVE, False, True),
+        (PlanQuantityDisplay.BOTH, True, True),
+    ],
+)
+def test_public_pricing_compares_successive_public_plans(
+    client, pricing_url, display, exact, relative
+):
+    set_visibility(PricingPageVisibility.EVERYONE)
+    settings = GlobalSettingsObject().settings
+    settings.set(PLAN_QUANTITY_DISPLAY_SETTING, display)
+    settings.set("business_pricing_allow_quantity_switching", False)
+
+    # Create the tiers out of order and include an unpublished version.
+    for name, order, seats, jitsi in (
+        ("Premier", 30, 4, False),
+        ("Standard", 10, 2, True),
+        ("Growth", 20, 8, True),
+    ):
+        tier = Tier.objects.create(
+            slug=name.lower(),
+            name=name,
+            display_order=order,
+            status=TierStatus.PUBLISHED,
+            is_public=True,
+        )
+        version = TierVersion.objects.create(tier=tier, version=1, published_at=now())
+        TierVersion.objects.create(tier=tier, version=2)
+        TierEntitlement.objects.bulk_create(
+            [
+                TierEntitlement(
+                    tier_version=version,
+                    capability="organizer.full_admins",
+                    value=str(seats),
+                ),
+                TierEntitlement(
+                    tier_version=version,
+                    capability="video.jitsi",
+                    value=str(jitsi).lower(),
+                ),
+                TierEntitlement(
+                    tier_version=version, capability="video.loungemesh", value="false"
+                ),
+            ]
+        )
+
+    response = client.get(pricing_url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "plan_pricing.css" in content
+    assert "Everything in Standard, plus" in content
+    assert "Changes from Growth" in content
+    assert "2 admin seats" in content
+    assert ("8 admin seats" in content) == exact
+    assert ("4× the allowance in Standard" in content) == relative
+    assert ("0.50× the allowance in Growth" in content) == relative
+    assert content.count("Jitsi Video Rooms") == 2
+    assert "Spatial Networking Lounge" not in content
+    assert "line-through" not in content
+
+    settings.set("business_pricing_allow_quantity_switching", True)
+    content = client.get(pricing_url).content.decode()
+    assert 'id="plan-quantity-display"' in content
+    assert f'data-quantity-display="{display}"' in content
+    assert "8 admin seats" in content
+    assert "4× the allowance in Standard" in content
+
+    settings.set("business_pricing_compare_plans", False)
+    content = client.get(pricing_url).content.decode()
+    assert "Everything in Standard" not in content
+    assert "8 admin seats" in content

@@ -463,7 +463,7 @@ def test_organizer_plan_upgrade_view_audience_split(business_admin_client):
         value="true",
     )
 
-    # Also create a tier with no entitlements to test the placeholder state
+    # Also create a tier with no entitlements to test the fallback state
     tier_empty = Tier.objects.create(
         name="Basic Plan",
         slug="basic",
@@ -482,20 +482,20 @@ def test_organizer_plan_upgrade_view_audience_split(business_admin_client):
     tier_item = next(
         item for item in resp.context["tier_list"] if item["tier"].id == tier.id
     )
-    org_caps = {f.capability for f in tier_item["organizer_features"]}
-    dev_caps = {f.capability for f in tier_item["developer_features"]}
+    org_caps = {f.entitlement.capability for f in tier_item["organizer_features"]}
+    dev_caps = {f.entitlement.capability for f in tier_item["developer_features"]}
 
     assert "commerce.platform_fee_percent" in org_caps
     assert "api.write" in dev_caps
     assert "api.write" not in org_caps
 
-    # Verify template rendered human labels, descriptions, and placeholder
+    # Verify the UI identifies the removed explicit allowances on the following tier.
     content = resp.content.decode()
     assert "Platform Fee" in content
     assert (
         "Developer &amp; API Access" in content or "Developer & API Access" in content
     )
-    assert "Standard Platform Limits" in content
+    assert "Standard settings apply" in content
 
 
 @pytest.mark.django_db

@@ -1,0 +1,20 @@
+{% load i18n %}
+{% if purchase_links|length == 1 %}
+  <a class="btn btn-primary plan-price-cta" href="{{ purchase_links.0.url }}">
+    {% translate "Choose this plan" %}
+  </a>
+{% elif purchase_links %}
+  <details class="pricing-organizer-choice">
+    <summary class="btn btn-primary plan-price-cta">{% translate "Choose this plan" %} <i class="fa fa-angle-down" aria-hidden="true"></i></summary>
+    <ul class="list-unstyled pricing-organizer-list">
+      {% for link in purchase_links %}
+        <li><a href="{{ link.url }}">{{ link.organizer.name }}</a></li>
+      {% endfor %}
+    </ul>
+  </details>
+{% else %}
+  {% url 'eventyay_common:dashboard' as dashboard_url %}
+  <a class="btn btn-primary plan-price-cta" href="{{ page.signup_url|default:dashboard_url }}">
+    {% if page.signup_label %}{{ page.signup_label }}{% else %}{% translate "Get started" %}{% endif %}
+  </a>
+{% endif %}

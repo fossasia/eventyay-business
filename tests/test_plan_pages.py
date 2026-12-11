@@ -5,7 +5,11 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils.timezone import now
 
-from eventyay_business.models import Subscription, SubscriptionStatus
+from eventyay_business.models import (
+    Subscription,
+    SubscriptionStatus,
+    TierEntitlement,
+)
 from tests.test_subscription_lifecycle import lifecycle_data  # noqa: F401
 
 pytestmark = [
@@ -196,3 +200,26 @@ def test_current_tier_only_marks_matching_billing_interval_as_current(
     assert "Current plan" in content
     assert "Switch to Annual" in content
     assert "Switch to Monthly" not in content
+
+
+def test_organizer_cards_show_the_same_plan_comparison(client, lifecycle_data):
+    organizer, free_tier, free_version, _fp, _pt, pro_version, _pp, user = (
+        lifecycle_data
+    )
+    TierEntitlement.objects.update_or_create(
+        tier_version=free_version,
+        capability="organizer.full_admins",
+        defaults={"value": "2"},
+    )
+    TierEntitlement.objects.update_or_create(
+        tier_version=pro_version,
+        capability="organizer.full_admins",
+        defaults={"value": "6"},
+    )
+
+    content = _get(client, user, organizer, "organizer.plan.upgrade")
+
+    assert f"Changes from {free_tier.name}" in content
+    assert "2 admin seats" in content
+    assert "6 admin seats" in content
+    assert "plan_pricing.css" in content

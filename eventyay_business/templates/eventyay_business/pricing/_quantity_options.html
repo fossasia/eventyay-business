@@ -1,0 +1,11 @@
+{% load i18n %}
+{% if quantity_options %}
+  <div class="plan-quantity-options" data-quantity-options hidden>
+    <label for="plan-quantity-display">{% translate "Show allowances as" %}</label>
+    <select class="form-control input-sm" id="plan-quantity-display" aria-controls="plan-tier-grid">
+      {% for value, label in quantity_options %}
+        <option value="{{ value }}"{% if value == comparison.quantity_display %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+{% endif %}

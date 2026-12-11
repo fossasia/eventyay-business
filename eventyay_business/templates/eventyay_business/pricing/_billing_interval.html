@@ -1,0 +1,15 @@
+{% load i18n %}
+{% if billing_intervals|length > 1 %}
+  <div class="plan-interval-toggle" id="plan-interval-toggle"
+       data-default-interval="{{ default_billing_interval }}"
+       role="group" aria-label="{% trans 'Billing interval' %}">
+      {% for interval_value, interval_label in billing_intervals %}
+          <button type="button"
+                  class="plan-interval-btn{% if interval_value == default_billing_interval %} is-active{% endif %}"
+                  data-interval-option="{{ interval_value }}"
+                  aria-pressed="{% if interval_value == default_billing_interval %}true{% else %}false{% endif %}">
+              {{ interval_label }}
+          </button>
+      {% endfor %}
+  </div>
+{% endif %}
