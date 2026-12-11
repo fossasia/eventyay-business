@@ -34,11 +34,28 @@ def _get(client, user, organizer, name):
     return response.content.decode("utf-8")
 
 
-def test_free_organizer_sees_free_plan_message(client, lifecycle_data):
+def test_free_organizer_sees_current_plan_and_billing_actions(client, lifecycle_data):
     organizer, *_rest, user = lifecycle_data
     content = _get(client, user, organizer, "organizer.plan")
-    assert "Current plan:" in content
-    assert "You are currently using the Free plan." in content
+    assert 'id="current-plan-name">Free</h2>' in content
+    assert "plan_pricing.css" in content
+    summary = content.split('aria-labelledby="current-plan-name"', 1)[1].split(
+        "</section>", 1
+    )[0]
+    header, actions = summary.split("</header>", 1)
+    assert "Upgrade plan" in header
+    assert "Invoices" in actions
+    assert "Current charges" in actions
+    for view, label in (
+        ("organizer.plan.upgrade", "Upgrade plan"),
+        ("organizer.invoices", "Invoices"),
+        ("organizer.current_charges", "Current charges"),
+    ):
+        url = reverse(
+            f"plugins:eventyay_business:{view}", kwargs={"organizer": organizer.slug}
+        )
+        assert f'href="{url}"' in content
+        assert label in content
     assert "without an assigned plan" not in content
     assert "Cancel Subscription" not in content
 
@@ -48,7 +65,7 @@ def test_organizer_without_subscription_row_still_shows_free(client, lifecycle_d
     Subscription.objects.filter(organizer=organizer).delete()
     content = _get(client, user, organizer, "organizer.plan")
     assert "without an assigned plan" not in content
-    assert "You are currently using the Free plan." in content
+    assert 'id="current-plan-name">Free</h2>' in content
     assert Subscription.objects.filter(organizer=organizer).count() == 1
 
 
@@ -79,9 +96,12 @@ def test_assigned_plan_shows_validity_date(client, lifecycle_data):
         tier_version=pro_version, ends_at=now() + timedelta(days=20)
     )
     content = _get(client, user, organizer, "organizer.plan")
+    assert 'id="current-plan-name">Pro Tier</h2>' in content
     assert "Assigned by Eventyay" in content
+    assert "Change plan" in content
     assert "Valid until:" in content
-    assert "Cancel Subscription" in content
+    assert 'data-target="#cancelSubscriptionModal"' in content
+    assert 'id="cancelSubscriptionModal"' in content
 
 
 def test_expired_assigned_plan_falls_back_to_free_on_page(client, lifecycle_data):
@@ -92,7 +112,7 @@ def test_expired_assigned_plan_falls_back_to_free_on_page(client, lifecycle_data
         ends_at=now() - timedelta(days=1),
     )
     content = _get(client, user, organizer, "organizer.plan")
-    assert "You are currently using the Free plan." in content
+    assert 'id="current-plan-name">Free</h2>' in content
     assert "Assigned by Eventyay" not in content
 
 

@@ -64,11 +64,15 @@
   margin-block: 20px 28px;
 }
 
-.plan-tier-card {
+.plan-tier-card,
+.plan-usage-section {
   --plan-ink: #17324a;
   --plan-muted: #526478;
   --plan-accent: #145b8a;
   --plan-border: #d8e4ef;
+}
+
+.plan-tier-card {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -152,13 +156,17 @@
   font-size: 13px;
 }
 
-.plan-tier-card .plan-price-cta {
-  width: 100%;
+.plan-tier-card .plan-price-cta,
+.plan-tier-card .plan-card-action {
   padding-block: 8px;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
   white-space: normal;
+}
+
+.plan-tier-card .plan-price-cta {
+  width: 100%;
 }
 
 .plan-price-form .plan-price-cta {
@@ -262,6 +270,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .plan-tier-card .plan-price-cta,
+  .plan-tier-card .plan-card-action,
   .plan-interval-btn {
     transition: background-color 150ms ease, color 150ms ease;
   }
