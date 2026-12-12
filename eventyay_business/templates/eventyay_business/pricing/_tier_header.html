@@ -1,0 +1,10 @@
+{% load i18n %}
+<header class="plan-tier-header">
+  <h2 class="plan-tier-name">{{ item.tier.name }}</h2>
+  {% if item.is_current %}
+    <span class="plan-current-badge"><i class="fa fa-check" aria-hidden="true"></i> {% translate "Current plan" %}</span>
+  {% endif %}
+</header>
+{% if item.tier.description %}
+  <p class="plan-tier-description">{{ item.tier.description }}</p>
+{% endif %}

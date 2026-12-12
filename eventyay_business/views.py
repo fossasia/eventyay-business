@@ -114,7 +114,11 @@ from .platform_fee_ledger import (
     organizer_billing_cutover_at,
     organizer_consolidated_billing_enabled,
 )
-from .pricing import public_tier_offers
+from .pricing import (
+    offer_billing_intervals,
+    plan_comparison_settings,
+    public_tier_offers,
+)
 from .reconciliation import (
     accept_reconciliation_result,
     run_billing_reconciliation,
@@ -652,7 +656,10 @@ class OrganizerPlanUpgradeView(
             else None
         )
 
-        tier_list = public_tier_offers()
+        comparison = plan_comparison_settings()
+        comparison["show_developer_features"] = True
+        ctx["comparison"] = comparison
+        tier_list = public_tier_offers(comparison)
         current_order = (
             ctx["current_tier"].display_order if ctx["current_tier"] else None
         )
@@ -682,21 +689,7 @@ class OrganizerPlanUpgradeView(
             item["relation"] == "downgrade" for item in tier_list
         )
 
-        interval_order = {
-            BillingInterval.MONTHLY: 0,
-            BillingInterval.ANNUAL: 1,
-        }
-        seen_intervals = {}
-        for item in tier_list:
-            for price in item["prices"]:
-                if price.amount > 0 and price.billing_interval not in seen_intervals:
-                    seen_intervals[price.billing_interval] = (
-                        price.get_billing_interval_display()
-                    )
-        billing_intervals = sorted(
-            seen_intervals.items(),
-            key=lambda pair: (interval_order.get(pair[0], 99), pair[0]),
-        )
+        billing_intervals = offer_billing_intervals(tier_list)
         ctx["billing_intervals"] = billing_intervals
         interval_keys = [key for key, _label in billing_intervals]
         if ctx["current_billing_interval"] in interval_keys:

@@ -43,6 +43,14 @@ def test_business_settings_sidebar_target_opens_plugin_page(client):
     response = client.get(url)
     assert response.status_code == 200
     assert b"Business Settings" in response.content
+    pricing_tab = response.content.split(b'id="tab-pricing_page"', 1)[1].split(
+        b"</fieldset>", 1
+    )[0]
+    assert b'name="business_pricing_compare_plans"' in pricing_tab
+    assert b'name="business_pricing_quantity_display"' in pricing_tab
+    assert b'name="business_pricing_show_feature_descriptions"' in pricing_tab
+    for mode in (b"exact", b"relative", b"both"):
+        assert b'value="' + mode + b'"' in pricing_tab
 
 
 @pytest.mark.django_db

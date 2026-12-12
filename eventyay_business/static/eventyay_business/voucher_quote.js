@@ -27,7 +27,6 @@ export function initPlanVoucher() {
     function reset() {
         forms.forEach((form) => {
             form.querySelector('[data-voucher-code]').value = '';
-            form.querySelector('[data-voucher-price]').style.textDecoration = '';
             const result = form.querySelector('[data-voucher-result]');
             result.textContent = '';
             result.hidden = true;
@@ -56,7 +55,6 @@ export function initPlanVoucher() {
             const item = data.items[`tier_price-${form.dataset.tierPriceId}`];
             if (!item || !item.valid) return;
             form.querySelector('[data-voucher-code]').value = code;
-            form.querySelector('[data-voucher-price]').style.textDecoration = 'line-through';
             const result = form.querySelector('[data-voucher-result]');
             result.textContent = `${item.total} ${item.currency} · ${item.message}`;
             result.hidden = false;
@@ -119,45 +117,6 @@ export function initAddonVoucher() {
     if (input.value.trim()) update();
 }
 
-export function initBillingIntervalToggle() {
-    const toggle = document.getElementById('plan-interval-toggle');
-    if (!toggle) return;
-
-    const buttons = Array.from(toggle.querySelectorAll('[data-interval-option]'));
-    const cards = Array.from(document.querySelectorAll('.plan-tier-card'));
-    if (!buttons.length || !cards.length) return;
-
-    function selectInterval(interval) {
-        buttons.forEach((btn) => {
-            const active = btn.dataset.intervalOption === interval;
-            btn.classList.toggle('is-active', active);
-            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        cards.forEach((card) => {
-            const forms = Array.from(card.querySelectorAll('form[data-billing-interval]'));
-            if (forms.length <= 1) {
-                forms.forEach((form) => {
-                    form.hidden = false;
-                });
-                return;
-            }
-            const hasMatch = forms.some((form) => form.dataset.billingInterval === interval);
-            forms.forEach((form) => {
-                form.hidden = hasMatch ? form.dataset.billingInterval !== interval : false;
-            });
-        });
-    }
-
-    buttons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            selectInterval(btn.dataset.intervalOption);
-        });
-    });
-
-    const initial = toggle.dataset.defaultInterval || buttons[0].dataset.intervalOption;
-    selectInterval(initial);
-}
-
 export function initDowngradeConfirmModal() {
     const modal = document.getElementById('downgradePlanModal');
     if (!modal) return;
@@ -187,7 +146,6 @@ export function initDowngradeConfirmModal() {
 }
 
 function init() {
-    initBillingIntervalToggle();
     initDowngradeConfirmModal();
     initPlanVoucher();
     initAddonVoucher();

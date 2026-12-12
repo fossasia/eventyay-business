@@ -1,0 +1,396 @@
+.plan-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px 16px;
+  margin-block-end: 20px;
+  border: 1px solid #d8e4ef;
+  border-radius: 12px;
+  background: #f6f9fc;
+}
+
+.plan-toolbar-status {
+  grid-column: 1;
+  margin: 0;
+  color: #17324a;
+  overflow-wrap: anywhere;
+}
+
+.plan-toolbar > .plan-interval-toggle {
+  grid-column: 2;
+}
+
+.plan-voucher-inline {
+  grid-column: 3;
+  justify-self: end;
+  width: min(100%, 320px);
+  min-width: 0;
+}
+
+.plan-voucher-inline .input-group {
+  width: 100%;
+}
+
+.plan-voucher-inline .form-control,
+.plan-voucher-inline .btn {
+  height: 40px;
+}
+
+.plan-voucher-inline .help-block {
+  margin: 6px 0 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.plan-voucher-inline .help-block:empty {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .plan-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .plan-voucher-inline {
+    width: 100%;
+  }
+}
+
+.plan-public-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px 20px;
+  margin-block: 24px;
+}
+
+.plan-interval-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #eaf0f6;
+  border-radius: 10px;
+}
+
+.plan-interval-btn {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #40556b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.plan-interval-btn:hover,
+.plan-interval-btn.is-active {
+  background: #fff;
+  color: #145383;
+}
+
+.plan-interval-btn.is-active {
+  box-shadow: 0 1px 4px #173b5929;
+}
+
+.plan-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: clamp(12px, 2vw, 24px);
+  margin-block: 20px 28px;
+}
+
+.plan-tier-card,
+.plan-usage-section {
+  --plan-ink: #17324a;
+  --plan-muted: #526478;
+  --plan-accent: #145b8a;
+  --plan-border: #d8e4ef;
+  min-width: 0;
+  padding: clamp(16px, 2.2vw, 26px);
+  border: 1px solid var(--plan-border);
+  border-radius: 18px;
+  background: linear-gradient(164deg, #f2f8fe, #fff 14rem);
+  box-shadow: 0 6px 20px #173b590d;
+  color: var(--plan-ink);
+  overflow-wrap: anywhere;
+}
+
+.plan-tier-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Share the title, optional description, price/actions and features tracks per row. */
+@supports (grid-template-rows: subgrid) {
+  .plan-tier-grid > .plan-tier-card {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+
+  .plan-tier-grid .plan-tier-description {
+    grid-row: 2;
+    padding-block-start: 12px;
+  }
+
+  .plan-tier-grid .plan-tier-pricing {
+    grid-row: 3;
+    padding-block-start: 16px;
+  }
+
+  .plan-tier-grid .plan-features {
+    grid-row: 4;
+    margin-block-start: 16px;
+  }
+}
+
+.plan-tier-card.plan-tier-current {
+  border-color: #4786b6;
+  background: linear-gradient(164deg, #e3f1fd, #fff 15rem);
+  box-shadow: 0 8px 24px #17588920;
+}
+
+.plan-tier-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.plan-tier-card .plan-tier-name {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(23px, 2vw, 31px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.plan-current-badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #d8ebfb;
+  color: #125181;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.plan-tier-description,
+.plan-price-interval,
+.plan-feature-description {
+  margin: 0;
+  color: var(--plan-muted);
+}
+
+.plan-tier-description {
+  white-space: pre-line;
+}
+
+.plan-tier-pricing,
+.plan-price-form {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.plan-tier-pricing {
+  gap: 12px;
+}
+
+.plan-tier-pricing > .plan-price-form {
+  flex: 1 0 auto;
+  margin: 0;
+}
+
+.plan-tier-pricing > .plan-price-cta,
+.plan-tier-pricing > .pricing-organizer-choice,
+.plan-price-form > .plan-price-cta {
+  margin-block-start: auto;
+}
+
+.plan-price-form[hidden],
+.plan-price-voucher[hidden] {
+  display: none;
+}
+
+.plan-price-amount {
+  font-size: clamp(23px, 2.4vw, 34px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-price-interval {
+  margin-block: 3px 0;
+  font-size: 13px;
+}
+
+.plan-tier-card .plan-price-cta,
+.plan-tier-card .plan-card-action {
+  padding-block: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.plan-tier-card .plan-price-cta {
+  width: 100%;
+}
+
+.plan-price-form:has(.plan-price-cta) .plan-price-interval {
+  margin-block-end: 12px;
+}
+
+.plan-price-form .plan-price-voucher {
+  margin-block: 0 12px;
+  font-size: 13px;
+}
+
+.plan-tier-card .plan-price-cta:disabled {
+  background: #edf4fa;
+  border-color: var(--plan-border);
+  color: #40556b;
+  opacity: 1;
+}
+
+.plan-features {
+  padding-block-start: 15px;
+  border-block-start: 1px solid var(--plan-border);
+}
+
+.plan-tier-card .plan-features-heading {
+  margin: 0;
+  color: var(--plan-muted);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.plan-feature-list {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-feature {
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.plan-feature > .fa {
+  color: var(--plan-accent);
+}
+
+.plan-feature-change > .fa {
+  color: var(--plan-muted);
+}
+
+.plan-feature-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.plan-feature-label strong,
+.plan-feature-multiplier {
+  color: var(--plan-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-feature-change .plan-feature-label strong {
+  color: var(--plan-muted);
+}
+
+.plan-feature-multiplier,
+.plan-feature-description {
+  margin-block-start: 3px;
+  font-size: 13px;
+}
+
+.plan-developer-features {
+  margin-block-start: 12px;
+}
+
+.plan-developer-features summary {
+  padding-block: 3px;
+  color: var(--plan-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pricing-organizer-choice {
+  position: relative;
+}
+
+.pricing-organizer-choice[open] summary .fa-angle-down {
+  transform: rotate(180deg);
+}
+
+.pricing-organizer-choice summary {
+  list-style: none;
+}
+
+.pricing-organizer-choice summary::-webkit-details-marker {
+  display: none;
+}
+
+.pricing-organizer-list {
+  position: absolute;
+  z-index: 10;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  max-height: min(40vh, 280px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--plan-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px #173b5926;
+}
+
+.pricing-organizer-list a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--plan-ink);
+  overflow-wrap: anywhere;
+}
+
+.pricing-organizer-list a:hover,
+.pricing-organizer-list a:focus-visible {
+  background: #edf4fa;
+  color: var(--plan-accent);
+  text-decoration: none;
+}
+
+.plan-tier-card :focus-visible,
+.plan-interval-btn:focus-visible {
+  outline: 2px solid #145383;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .plan-tier-card .plan-price-cta,
+  .plan-tier-card .plan-card-action,
+  .plan-interval-btn {
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+}

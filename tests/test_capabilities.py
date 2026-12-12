@@ -13,6 +13,7 @@ from eventyay_business.capabilities import (
 )
 from eventyay_business.forms import TierEntitlementForm
 from eventyay_business.models import TierEntitlement
+from eventyay_business.pricing import PlanQuantityDisplay, compare_plan_features
 
 
 @pytest.mark.parametrize(
@@ -41,7 +42,15 @@ def test_beta_entitlements_are_marked_in_admin_choices_and_pricing(name):
     assert "(Beta)" in choices[name]
     html = render_to_string(
         "eventyay_business/pricing/_tier_features.html",
-        {"item": {"organizer_features": [entitlement], "developer_features": []}},
+        {
+            "item": {
+                "organizer_features": compare_plan_features(
+                    [entitlement], [], PlanQuantityDisplay.EXACT
+                ),
+                "developer_features": [],
+            },
+            "comparison": {"show_feature_descriptions": True},
+        },
     )
     assert str(cap.label) in html
     assert "not yet" in str(cap.description)

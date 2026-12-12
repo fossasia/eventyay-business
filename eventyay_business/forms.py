@@ -39,9 +39,13 @@ from .models import (
 )
 from .notifications import NOTIFICATION_PLACEHOLDERS
 from .pricing import (
+    PLAN_COMPARISON_SWITCHES,
+    PLAN_QUANTITY_DISPLAY_SETTING,
     PRICING_PAGE_SWITCHES,
     PRICING_PAGE_VISIBILITY_SETTING,
+    PlanQuantityDisplay,
     PricingPageVisibility,
+    plan_quantity_display,
     pricing_page_visibility,
 )
 from .services import normalize_collection_retry_days, normalize_grace_reminder_days
@@ -1302,6 +1306,38 @@ class GlobalBusinessSettingsForm(SettingsForm):
                         ),
                     ),
                     (
+                        "business_pricing_compare_plans",
+                        forms.BooleanField(
+                            required=False,
+                            label=_("Compare each plan with the previous plan"),
+                            help_text=_(
+                                "On both pricing pages, show only what changes from the previous public plan in tier display order."
+                            ),
+                        ),
+                    ),
+                    (
+                        PLAN_QUANTITY_DISPLAY_SETTING,
+                        forms.ChoiceField(
+                            required=False,
+                            choices=PlanQuantityDisplay.choices,
+                            label=_("Show allowances as"),
+                            help_text=_(
+                                "Sets the allowance format for viewers on both pricing pages. Multipliers compare "
+                                "allowances with the previous plan. Exact values appear when a multiplier is unavailable."
+                            ),
+                        ),
+                    ),
+                    (
+                        "business_pricing_show_feature_descriptions",
+                        forms.BooleanField(
+                            required=False,
+                            label=_("Show feature descriptions"),
+                            help_text=_(
+                                "Shows explanatory text below features on both pricing pages."
+                            ),
+                        ),
+                    ),
+                    (
                         "business_pricing_show_addons",
                         forms.BooleanField(
                             required=False,
@@ -1353,7 +1389,8 @@ class GlobalBusinessSettingsForm(SettingsForm):
             )
         )
         self.initial[PRICING_PAGE_VISIBILITY_SETTING] = pricing_page_visibility()
-        for key, default in PRICING_PAGE_SWITCHES.items():
+        self.initial[PLAN_QUANTITY_DISPLAY_SETTING] = plan_quantity_display()
+        for key, default in (PRICING_PAGE_SWITCHES | PLAN_COMPARISON_SWITCHES).items():
             self.initial[key] = self.obj.settings.get(
                 key, as_type=bool, default=default
             )
@@ -1423,6 +1460,8 @@ class GlobalBusinessSettingsForm(SettingsForm):
                     "business_pricing_title",
                     "business_pricing_intro",
                     *PRICING_PAGE_SWITCHES,
+                    *PLAN_COMPARISON_SWITCHES,
+                    PLAN_QUANTITY_DISPLAY_SETTING,
                     "business_pricing_signup_label",
                     "business_pricing_signup_url",
                     "business_pricing_footer_note",

@@ -1,9 +1,10 @@
 {% extends "pretixcontrol/admin/pages/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% if page.title %}{{ page.title }}{% else %}{% translate "Pricing" %}{% endif %}{% endblock %}
 
 {% block content %}
+    <link rel="stylesheet" href="{% static 'eventyay_business/plan_pricing.css' %}">
     <div class="page-header">
         <h1>{% if page.title %}{{ page.title }}{% else %}{% translate "Pricing" %}{% endif %}</h1>
         <p class="lead">
@@ -33,63 +34,40 @@
     {% endif %}
 
     {% if page.show_tiers %}
-        <div class="row">
-            {% for item in tier_list %}
-                <div class="col-md-4 col-sm-6">
-                    <div class="panel panel-default" style="display: flex; flex-direction: column; height: 100%;">
-                        <div class="panel-heading text-center">
-                            <h2 class="panel-title" style="font-size: 20px; font-weight: bold;">{{ item.tier.name }}</h2>
-                        </div>
-                        <div class="panel-body" style="flex: 1; padding: 20px;">
-                            <div class="text-center" style="margin-bottom: 15px;">
-                                {% for price in item.paid_prices %}
-                                    <div>
-                                        <strong style="font-size: 18px;">{{ price.amount }} {{ price.currency }}</strong>
-                                        <span class="text-muted">/ {{ price.get_billing_interval_display }}</span>
-                                    </div>
-                                {% empty %}
-                                    <strong style="font-size: 18px;">
-                                        {% if item.prices %}{% translate "Free" %}{% else %}{% translate "Contact us" %}{% endif %}
-                                    </strong>
-                                {% endfor %}
-                            </div>
-                            {% if item.tier.description %}
-                                <p class="text-muted" style="font-size: 13px; line-height: 1.5;">{{ item.tier.description }}</p>
-                            {% endif %}
-                            {% if page.show_features %}
-                                {% include "eventyay_business/pricing/_tier_features.html" %}
+        {% if tier_list %}
+            {% if billing_intervals|length > 1 %}
+                <div class="plan-public-controls">
+                    {% include "eventyay_business/pricing/_billing_interval.html" %}
+                </div>
+            {% endif %}
+            <div class="plan-tier-grid">
+                {% for item in tier_list %}
+                    <article class="plan-tier-card">
+                        {% include "eventyay_business/pricing/_tier_header.html" %}
+                        <div class="plan-tier-pricing">
+                            {% for price in item.paid_prices %}
+                                <div class="plan-price-form" data-billing-interval="{{ price.billing_interval }}">
+                                    <div class="plan-price-amount">{{ price.amount }} {{ price.currency }}</div>
+                                    <div class="plan-price-interval">/ {{ price.get_billing_interval_display }}</div>
+                                </div>
+                            {% empty %}
+                                <div class="plan-price-amount">
+                                    {% if item.prices or item.tier.slug == "free" %}{% translate "Free" %}{% else %}{% translate "Contact us" %}{% endif %}
+                                </div>
+                            {% endfor %}
+                            {% if page.show_signup_button %}
+                                {% include "eventyay_business/pricing/_purchase_links.html" %}
                             {% endif %}
                         </div>
-                        {% if page.show_signup_button %}
-                            <div class="panel-footer text-center" style="background: #fafafa;">
-                                {% if purchase_links|length == 1 %}
-                                    <a class="btn btn-primary btn-block" href="{{ purchase_links.0.url }}">
-                                        {% translate "Choose this plan" %}
-                                    </a>
-                                {% elif purchase_links %}
-                                    <details class="pricing-organizer-choice text-left" style="position: relative;">
-                                        <summary class="btn btn-primary btn-block">{% translate "Choose this plan" %}</summary>
-                                        <ul class="list-group" style="position: absolute; left: 0; right: 0; z-index: 20; margin: 4px 0 0; max-height: 240px; overflow-y: auto; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.175);">
-                                            {% for link in purchase_links %}
-                                                <li class="list-group-item"><a href="{{ link.url }}">{{ link.organizer.name }}</a></li>
-                                            {% endfor %}
-                                        </ul>
-                                    </details>
-                                {% else %}
-                                    <a class="btn btn-primary btn-block" href="{% if page.signup_url %}{{ page.signup_url }}{% else %}{% url 'eventyay_common:dashboard' %}{% endif %}">
-                                        {% if page.signup_label %}{{ page.signup_label }}{% else %}{% translate "Get started" %}{% endif %}
-                                    </a>
-                                {% endif %}
-                            </div>
+                        {% if page.show_features %}
+                            {% include "eventyay_business/pricing/_tier_features.html" %}
                         {% endif %}
-                    </div>
-                </div>
-            {% empty %}
-                <div class="col-xs-12">
-                    <div class="alert alert-info">{% translate "No plans are published yet." %}</div>
-                </div>
-            {% endfor %}
-        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="alert alert-info">{% translate "No plans are published yet." %}</div>
+        {% endif %}
     {% endif %}
 
     {% if page.footer_note %}
@@ -129,4 +107,5 @@
             </table>
         </div>
     {% endif %}
+    <script type="module" src="{% static 'eventyay_business/plan_pricing.js' %}"></script>
 {% endblock %}

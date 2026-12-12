@@ -1,0 +1,28 @@
+{% load i18n %}
+<ul class="plan-feature-list">
+  {% for feature in features %}
+    <li class="plan-feature{% if feature.exception %} plan-feature-change{% endif %}">
+      {% if feature.exception %}
+        <i class="fa fa-info-circle" aria-hidden="true"></i>
+      {% else %}
+        <i class="fa fa-check-circle" aria-hidden="true"></i>
+      {% endif %}
+      <div>
+        <div class="plan-feature-label">
+          <span>{{ feature.entitlement.capability_label }}</span>
+          {% if feature.value %}
+            <strong>{{ feature.value }}</strong>
+          {% endif %}
+        </div>
+        {% if feature.multiplier %}
+          <div class="plan-feature-multiplier">
+            {% blocktranslate with ratio=feature.multiplier|floatformat:"-2" previous=item.previous_tier.name %}{{ ratio }}× the allowance in {{ previous }}{% endblocktranslate %}
+          </div>
+        {% endif %}
+        {% if comparison.show_feature_descriptions and feature.entitlement.capability_description %}
+          <p class="plan-feature-description">{{ feature.entitlement.capability_description }}</p>
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+</ul>

@@ -25,6 +25,18 @@ existing values. New organizers receive the published Free tier through
 Read `tests/test_capabilities.py`, `test_seed_entitlements.py`, and
 `test_entitlement_receiver.py` alongside this guide.
 
+## Plan comparison cards
+
+Public pricing and organizer plan selection share the published public tier
+catalogue in `pricing.py`. Cards are ordered by the platform's tier display
+order. Each card shows the changes from the previous visible tier, including
+reduced allowances and removed benefits. The first card lists what it includes.
+Under **Business settings → Pricing Page**, admins can switch both surfaces to
+full feature lists, show feature descriptions, and choose exact allowances,
+multipliers, or both. Both surfaces use the format selected by the platform admin.
+Multipliers compare configured limits, and do not use an
+organizer's metered usage. Prices and fees retain their exact values.
+
 ## Standard catalogue
 
 The following describes the inspected core and Business `dev` source (core

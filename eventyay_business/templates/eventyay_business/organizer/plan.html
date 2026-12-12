@@ -5,6 +5,8 @@
 {% block custom_header %}
     {{ block.super }}
     <link rel="stylesheet" href="{% static 'eventyay_business/organizer_plan.css' %}">
+    <link rel="stylesheet" href="{% static 'eventyay_business/plan_pricing.css' %}">
+    <link rel="stylesheet" href="{% static 'eventyay_business/plan_usage.css' %}">
 {% endblock %}
 
 {% block title %}{% trans "Plan & Usage" %}{% endblock %}
@@ -12,117 +14,117 @@
 {% block inner %}
     <h1>{% trans "Plan & Usage" %}</h1>
 
-    <div class="panel panel-default">
-        <div class="panel-heading">
-            <a href="{% url 'plugins:eventyay_business:organizer.current_charges' organizer=request.organizer.slug %}" class="btn btn-default btn-xs pull-right">
-                <i class="fa fa-calculator" aria-hidden="true"></i> {% trans "Current charges" %}
+    <section class="plan-tier-card plan-tier-current plan-summary" aria-labelledby="current-plan-name">
+        <header class="plan-tier-header plan-summary-header">
+            <div>
+                <p class="plan-summary-label">{% trans "Current plan" %}</p>
+                <div class="plan-summary-name">
+                    <h2 class="plan-tier-name" id="current-plan-name">{{ subscription.tier_version.tier.name|default:_('Free') }}</h2>
+                    {% if plan_source == "assigned" %}
+                        <span class="plan-current-badge">{% trans "Assigned by Eventyay" %}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <a href="{% url 'plugins:eventyay_business:organizer.plan.upgrade' organizer=request.organizer.slug %}" class="btn btn-primary plan-card-action plan-change-action">
+                {% if plan_is_free %}
+                    <i class="fa fa-arrow-up" aria-hidden="true"></i> {% trans "Upgrade plan" %}
+                {% else %}
+                    <i class="fa fa-exchange" aria-hidden="true"></i> {% trans "Change plan" %}
+                {% endif %}
             </a>
-            <a href="{% url 'plugins:eventyay_business:organizer.invoices' organizer=request.organizer.slug %}" class="btn btn-default btn-xs pull-right" style="margin-right: 8px;">
-                <i class="fa fa-file-text-o"></i> {% trans "Invoices" %}
-            </a>
-            <a href="{% url 'plugins:eventyay_business:organizer.plan.upgrade' organizer=request.organizer.slug %}" class="btn btn-default btn-xs pull-right">
-                <i class="fa fa-arrow-up"></i> {% if plan_is_free %}{% trans "Upgrade plan" %}{% else %}{% trans "Change plan" %}{% endif %}
-            </a>
-            {% if subscription and subscription.tier_version.tier.slug != "free" and not subscription.has_scheduled_downgrade %}
-                <button type="button" class="btn btn-danger btn-xs pull-right" style="margin-right: 8px;" data-toggle="modal" data-target="#cancelSubscriptionModal">
-                    <i class="fa fa-times"></i> {% trans "Cancel Subscription" %}
-                </button>
-            {% endif %}
-            <h3 class="panel-title">{% trans "Current Subscription" %}</h3>
-        </div>
-        <div class="panel-body">
-            {% if subscription %}
-                {% if subscription.has_scheduled_downgrade %}
-                    <div class="alert alert-info clearfix">
-                        <form method="post" action="{% url 'plugins:eventyay_business:organizer.plan.cancel_downgrade' organizer=request.organizer.slug %}" class="pull-right" style="margin-top: -2px;">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-primary btn-sm">
-                                <i class="fa fa-undo"></i> {% trans "Keep Current Plan" %}
-                            </button>
-                        </form>
+        </header>
+
+        {% if subscription %}
+            {% if subscription.has_scheduled_downgrade %}
+                <div class="alert alert-info plan-summary-notice">
+                    <div>
                         <i class="fa fa-clock-o"></i>
                         <strong>{% trans "Scheduled Plan Change:" %}</strong>
                         {% blocktrans with target_tier=subscription.pending_tier_version.tier.name change_date=subscription.pending_change_at|date:"SHORT_DATE_FORMAT" %}
                             Your subscription will downgrade to {{ target_tier }} on {{ change_date }}. Until then, your current plan entitlements remain active.
                         {% endblocktrans %}
                     </div>
-                {% endif %}
+                    <form method="post" action="{% url 'plugins:eventyay_business:organizer.plan.cancel_downgrade' organizer=request.organizer.slug %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary plan-card-action">
+                            <i class="fa fa-undo" aria-hidden="true"></i> {% trans "Keep Current Plan" %}
+                        </button>
+                    </form>
+                </div>
+            {% endif %}
 
-                {% if subscription.status == "past_due" %}
-                    <div class="alert alert-danger">
-                        <i class="fa fa-exclamation-triangle"></i>
-                        <strong>{% trans "Payment Past Due:" %}</strong>
-                        {% if subscription.is_in_grace_period %}
-                            {% blocktrans with end_date=subscription.grace_period_ends_at|date:"SHORT_DATE_FORMAT" days=subscription.grace_period_days %}
-                                Your recent renewal payment failed. You are in a {{ days }}-day grace period ending on {{ end_date }}. Your features remain active, but please update your payment method to avoid service interruption.
-                            {% endblocktrans %}
-                        {% else %}
-                            {% trans "Your grace period has expired. Please update your payment method immediately to restore full plan features." %}
-                        {% endif %}
-                    </div>
-                {% endif %}
-
-                {% if plan_is_free %}
-                    <p class="lead" style="margin-bottom: 5px;">
-                        {% trans "Current plan:" %} <strong>{{ subscription.tier_version.tier.name }}</strong>
-                    </p>
-                    <p>
-                        {% blocktrans trimmed %}
-                            You are currently using the Free plan. Upgrade your plan to access additional features and higher usage limits.
+            {% if subscription.status == "past_due" %}
+                <div class="alert alert-danger">
+                    <i class="fa fa-exclamation-triangle"></i>
+                    <strong>{% trans "Payment Past Due:" %}</strong>
+                    {% if subscription.is_in_grace_period %}
+                        {% blocktrans with end_date=subscription.grace_period_ends_at|date:"SHORT_DATE_FORMAT" days=subscription.grace_period_days %}
+                            Your recent renewal payment failed. You are in a {{ days }}-day grace period ending on {{ end_date }}. Your features remain active, but please update your payment method to avoid service interruption.
                         {% endblocktrans %}
-                    </p>
-                {% else %}
-                    <p>
-                        <strong>{% trans "Current plan:" %}</strong> {{ subscription.tier_version.tier.name }}
-                        {% if plan_source == "assigned" %}
-                            <span class="label label-info">{% trans "Assigned by Eventyay" %}</span>
-                        {% endif %}
-                        <br>
-                        <strong>{% trans "Status:" %}</strong> {{ subscription.get_status_display }}<br>
-                        <strong>{% trans "Started:" %}</strong> {{ subscription.starts_at|date:"SHORT_DATE_FORMAT" }}
-                        {% if subscription.ends_at %}
-                            <br>
-                            {% if plan_source == "assigned" %}
-                                <strong>{% trans "Valid until:" %}</strong>
-                            {% else %}
-                                <strong>{% trans "Renews / Ends:" %}</strong>
-                            {% endif %}
-                            {{ subscription.ends_at|date:"SHORT_DATE_FORMAT" }}
-                        {% endif %}
-                    </p>
-                    {% if plan_source == "assigned" and subscription.ends_at %}
-                        <p class="text-muted">
-                            {% trans "After this date your organization moves to the Free plan unless you choose another plan." %}
-                        </p>
+                    {% else %}
+                        {% trans "Your grace period has expired. Please update your payment method immediately to restore full plan features." %}
                     {% endif %}
-                    {% if subscription.tier_version.tier.description %}
-                        <p class="text-muted">{{ subscription.tier_version.tier.description }}</p>
+                </div>
+            {% endif %}
+
+            {% if not plan_is_free %}
+                <dl class="plan-summary-facts">
+                    <div>
+                        <dt>{% trans "Status:" %}</dt>
+                        <dd>{{ subscription.get_status_display }}</dd>
+                    </div>
+                    <div>
+                        <dt>{% trans "Started:" %}</dt>
+                        <dd>{{ subscription.starts_at|date:'SHORT_DATE_FORMAT' }}</dd>
+                    </div>
+                    {% if subscription.ends_at %}
+                        <div>
+                            <dt>
+                                {% if plan_source == "assigned" %}
+                                    {% trans "Valid until:" %}
+                                {% else %}
+                                    {% trans "Renews / Ends:" %}
+                                {% endif %}
+                            </dt>
+                            <dd>{{ subscription.ends_at|date:'SHORT_DATE_FORMAT' }}</dd>
+                        </div>
                     {% endif %}
+                </dl>
+                {% if plan_source == "assigned" and subscription.ends_at %}
+                    <p class="plan-tier-description">
+                        {% trans "After this date your organization moves to the Free plan unless you choose another plan." %}
+                    </p>
                 {% endif %}
-            {% else %}
-                <p class="lead" style="margin-bottom: 5px;">
-                    {% trans "Current plan:" %} <strong>{% trans "Free" %}</strong>
-                </p>
-                <p>
-                    {% blocktrans trimmed %}
-                        You are currently using the Free plan. Upgrade your plan to access additional features and higher usage limits.
-                    {% endblocktrans %}
-                </p>
+            {% endif %}
+            {% if not plan_is_free and subscription.tier_version.tier.description %}
+                <p class="plan-tier-description">{{ subscription.tier_version.tier.description }}</p>
+            {% endif %}
+        {% endif %}
+
+        <div class="plan-summary-actions">
+            <a href="{% url 'plugins:eventyay_business:organizer.invoices' organizer=request.organizer.slug %}" class="btn btn-default plan-card-action">
+                <i class="fa fa-file-text-o" aria-hidden="true"></i> {% trans "Invoices" %}
+            </a>
+            <a href="{% url 'plugins:eventyay_business:organizer.current_charges' organizer=request.organizer.slug %}" class="btn btn-default plan-card-action">
+                <i class="fa fa-calculator" aria-hidden="true"></i> {% trans "Current charges" %}
+            </a>
+            {% if subscription and subscription.tier_version.tier.slug != "free" and not subscription.has_scheduled_downgrade %}
+                <button type="button" class="btn btn-default plan-card-action plan-cancel-action" data-toggle="modal" data-target="#cancelSubscriptionModal">
+                    <i class="fa fa-times-circle" aria-hidden="true"></i> {% trans "Cancel Subscription" %}
+                </button>
             {% endif %}
         </div>
-    </div>
+    </section>
 
     {# ── Active Add-ons Section ── #}
     {% if active_organizer_addons or active_event_addons %}
-        <div class="panel panel-default">
-            <div class="panel-heading">
-                <h3 class="panel-title">
-                    <i class="fa fa-fw fa-puzzle-piece"></i>
-                    {% trans "Active Add-ons" %}
-                </h3>
-            </div>
+        <div class="plan-usage-section">
+            <h2 class="plan-usage-heading">
+                <i class="fa fa-fw fa-puzzle-piece"></i>
+                {% trans "Active Add-ons" %}
+            </h2>
             <div class="table-responsive">
-                <table class="table table-striped" style="margin: 0;">
+                <table class="table">
                     <thead>
                         <tr>
                             <th>{% trans "Add-on" %}</th>
@@ -221,21 +223,14 @@
     {% endif %}
 
     {# ── Available Add-ons Marketplace Section ── #}
-    <div class="panel panel-default">
-        <div class="panel-heading">
-            <h3 class="panel-title">
-                <i class="fa fa-fw fa-shopping-cart"></i>
-                {% trans "Available Add-ons & Extensions" %}
-            </h3>
-        </div>
-        <div class="panel-body">
-            <p class="text-muted" style="margin: 0;">
-                {% trans "Enhance your organisation or specific events with additional capabilities, integrations, and extra capacity." %}
-            </p>
-        </div>
+    <div class="plan-usage-section">
+        <h2 class="plan-usage-heading">
+            <i class="fa fa-fw fa-shopping-cart"></i>
+            {% trans "Available Add-ons & Extensions" %}
+        </h2>
         {% if available_addons %}
             <div class="table-responsive">
-                <table class="table table-hover table-striped" style="margin: 0;">
+                <table class="table table-hover">
                     <thead>
                         <tr>
                             <th>{% trans "Add-on" %}</th>
@@ -297,45 +292,22 @@
                 </table>
             </div>
         {% else %}
-            <div class="panel-body text-muted">
+            <p class="plan-usage-description">
                 {% trans "There are currently no additional add-ons available for self-service purchase." %}
-            </div>
+            </p>
         {% endif %}
     </div>
 
-    <style>
-        /* Explicitly disable any browser or framework animations on the expandable sections */
-        details, details *, details summary, details > div {
-            transition: none !important;
-            animation: none !important;
-        }
-        
-        /* Toggle text based on open state */
-        details:not([open]) .when-open { display: none !important; }
-        details[open] .when-closed { display: none !important; }
-        details:not([open]) .when-closed { display: inline !important; }
-        details[open] .when-open { display: inline !important; }
-    </style>
-
-    {# ── Organiser Section ── #}
-    <details open>
-        <summary class="panel panel-default" style="list-style: none; cursor: pointer;">
-            <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center;">
-                <h3 class="panel-title" style="margin: 0;">
-                    <i class="fa fa-fw fa-building-o"></i>
-                    {% trans "Your Organisation's Features" %}
-                </h3>
-                <span class="text-muted small details-toggle-hint">
-                    <span class="when-open">{% trans "Click to collapse" %}</span>
-                    <span class="when-closed" style="display:none;">{% trans "Click to expand" %}</span>
-                </span>
-            </div>
+    <details class="plan-usage-section" open>
+        <summary class="plan-usage-heading">
+            <i class="fa fa-fw fa-building-o" aria-hidden="true"></i>
+            {% trans "Your Organisation's Features" %}
         </summary>
-        <div class="panel panel-default" style="margin-top: -1px; border-top: 0;">
-            <p class="panel-body text-muted" style="margin: 0; padding: 10px 15px; border-bottom: 1px solid #ddd;">
-                {% blocktrans with plan_name=subscription.tier_version.tier.name|default:_('Free') %}These are the features and limits included in your {{ plan_name }} plan. They control what your team and attendees can do.{% endblocktrans %}
-            </p>
-            <table class="table table-striped" style="margin: 0;">
+        <p class="plan-usage-description">
+            {% blocktrans with plan_name=subscription.tier_version.tier.name|default:_('Free') %}These are the features and limits included in your {{ plan_name }} plan. They control what your team and attendees can do.{% endblocktrans %}
+        </p>
+        <div class="table-responsive">
+            <table class="table">
                 <thead>
                     <tr>
                         <th style="width: 14%;">{% trans "Category" %}</th>
@@ -379,25 +351,16 @@
         </div>
     </details>
 
-    {# ── Developer Section ── #}
-    <details style="margin-top: 20px;">
-        <summary class="panel panel-default" style="list-style: none; cursor: pointer;">
-            <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center;">
-                <h3 class="panel-title" style="margin: 0;">
-                    <i class="fa fa-fw fa-code"></i>
-                    {% trans "Developer & API Access" %}
-                </h3>
-                <span class="text-muted small details-toggle-hint">
-                    <span class="when-open">{% trans "Click to collapse" %}</span>
-                    <span class="when-closed" style="display:none;">{% trans "Click to expand" %}</span>
-                </span>
-            </div>
+    <details class="plan-usage-section">
+        <summary class="plan-usage-heading">
+            <i class="fa fa-fw fa-code" aria-hidden="true"></i>
+            {% trans "Developer & API Access" %}
         </summary>
-        <div class="panel panel-default" style="margin-top: -1px; border-top: 0;">
-            <p class="panel-body text-muted" style="margin: 0; padding: 10px 15px; border-bottom: 1px solid #ddd;">
-                {% trans "These settings apply if you connect third-party tools or build integrations using the Eventyay REST API or webhooks." %}
-            </p>
-            <table class="table table-striped" style="margin: 0;">
+        <p class="plan-usage-description">
+            {% trans "These settings apply if you connect third-party tools or build integrations using the Eventyay REST API or webhooks." %}
+        </p>
+        <div class="table-responsive">
+            <table class="table">
                 <thead>
                     <tr>
                         <th style="width: 14%;">{% trans "Category" %}</th>
