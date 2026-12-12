@@ -115,6 +115,7 @@ from .platform_fee_ledger import (
     organizer_consolidated_billing_enabled,
 )
 from .pricing import (
+    build_plan_comparison_matrix,
     offer_billing_intervals,
     plan_comparison_settings,
     public_tier_offers,
@@ -685,6 +686,7 @@ class OrganizerPlanUpgradeView(
                 item["relation"] = "select"
 
         ctx["tier_list"] = tier_list
+        ctx["comparison_matrix"] = build_plan_comparison_matrix(tier_list, comparison)
         ctx["has_downgrade_option"] = any(
             item["relation"] == "downgrade" for item in tier_list
         )

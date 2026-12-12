@@ -353,6 +353,8 @@ def test_public_pricing_compares_successive_public_plans(
 ):
     set_visibility(PricingPageVisibility.EVERYONE)
     settings = GlobalSettingsObject().settings
+    settings.set("business_pricing_compare_plans", True)
+    settings.set("business_pricing_show_features", True)
     settings.set(PLAN_QUANTITY_DISPLAY_SETTING, display)
 
     # Create the tiers out of order and include an unpublished version.
@@ -391,16 +393,25 @@ def test_public_pricing_compares_successive_public_plans(
     response = client.get(pricing_url)
     assert response.status_code == 200
     content = response.content.decode()
+    cards_html, matrix_html = content.split('id="compare-plans"', 1)
     assert "plan_pricing.css" in content
-    assert "Everything in Standard, plus" in content
-    assert "Changes from Growth" in content
-    assert "2 admin seats" in content
-    assert ("8 admin seats" in content) == exact
-    assert ("4× the allowance in Standard" in content) == relative
-    assert ("0.50× the allowance in Growth" in content) == relative
-    assert content.count("Jitsi Video Rooms") == 2
-    assert "Spatial Networking Lounge" not in content
+    assert "Everything in Standard, plus" in cards_html
+    assert "Changes from Growth" in cards_html
+    assert "2 admin seats" in cards_html
+    assert ("8 admin seats" in cards_html) == exact
+    assert ("4× the allowance in Standard" in cards_html) == relative
+    assert ("0.50× the allowance in Growth" in cards_html) == relative
+    assert cards_html.count("Jitsi Video Rooms") == 2
+    assert "Spatial Networking Lounge" not in cards_html
     assert "line-through" not in content
+
+    assert "Compare plans" in matrix_html
+    assert "Organisation" in matrix_html
+    assert "Video" in matrix_html
+    assert "Jitsi Video Rooms" in matrix_html
+    assert "Spatial Networking Lounge" in matrix_html
+    assert ("8 admin seats" in matrix_html) == exact
+    assert ("4× Standard" in matrix_html) == relative
 
     assert 'id="plan-quantity-display"' not in content
 
@@ -408,3 +419,7 @@ def test_public_pricing_compares_successive_public_plans(
     content = client.get(pricing_url).content.decode()
     assert "Everything in Standard" not in content
     assert "8 admin seats" in content
+
+    settings.set("business_pricing_show_features", False)
+    content = client.get(pricing_url).content.decode()
+    assert 'id="compare-plans"' not in content
