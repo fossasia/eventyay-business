@@ -41,6 +41,8 @@ def test_free_organizer_sees_current_plan_and_billing_actions(client, lifecycle_
     content = _get(client, user, organizer, "organizer.plan")
     assert 'id="current-plan-name">Free</h2>' in content
     assert "plan_pricing.css" in content
+    assert "plan_usage.css" in content
+    assert '<details class="plan-usage-section" open>' in content
     summary = content.split('aria-labelledby="current-plan-name"', 1)[1].split(
         "</section>", 1
     )[0]

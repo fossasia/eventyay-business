@@ -133,11 +133,13 @@
                             {% endfor %}
                         {% else %}
                             {% if item.is_current %}
-                                <div class="plan-price-amount">{% trans "Free" %}</div>
-                                <div class="plan-price-interval">{% trans "Always free — no credit card required" %}</div>
-                                <button type="button" class="btn btn-default btn-sm plan-price-cta" disabled>
-                                    {% trans "Current plan" %}
-                                </button>
+                                <div class="plan-price-form">
+                                    <div class="plan-price-amount">{% trans "Free" %}</div>
+                                    <div class="plan-price-interval">{% trans "Always free — no credit card required" %}</div>
+                                    <button type="button" class="btn btn-default btn-sm plan-price-cta" disabled>
+                                        {% trans "Current plan" %}
+                                    </button>
+                                </div>
                             {% elif item.tier.slug == "free" %}
                                 <form method="post" action="{% url 'plugins:eventyay_business:organizer.plan.upgrade' organizer=request.organizer.slug %}" class="plan-price-form">
                                     {% csrf_token %}

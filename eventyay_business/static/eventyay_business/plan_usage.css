@@ -1,0 +1,156 @@
+.plan-summary {
+  margin-block: 16px 24px;
+}
+
+.plan-summary-header {
+  gap: 12px 20px;
+}
+
+.plan-summary-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.plan-summary-label {
+  margin: 0 0 4px;
+  color: var(--plan-muted);
+  font-weight: 600;
+}
+
+.plan-summary-facts,
+.plan-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.plan-summary-actions {
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--plan-border);
+}
+
+.plan-summary .plan-card-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 42px;
+  padding-inline: 14px;
+}
+
+.plan-summary .plan-change-action {
+  box-shadow: 0 2px 6px #145b8a24;
+}
+
+.plan-summary .plan-cancel-action {
+  margin-inline-start: auto;
+  border-color: #e9c5c5;
+  color: #a12c34;
+}
+
+.plan-summary .plan-cancel-action:hover,
+.plan-summary .plan-cancel-action:active {
+  border-color: #d69c9c;
+  background-color: #fff1f1;
+  color: #851f28;
+}
+
+@media (max-width: 560px) {
+  .plan-summary-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .plan-summary .plan-change-action {
+    flex-basis: 100%;
+  }
+
+  .plan-summary .plan-cancel-action {
+    grid-column: 1 / -1;
+    margin-inline-start: 0;
+  }
+}
+
+.plan-summary-facts {
+  gap: 12px 28px;
+}
+
+.plan-summary-facts dt {
+  color: var(--plan-muted);
+  font-size: 13px;
+}
+
+.plan-summary-facts dd {
+  margin-block-start: 3px;
+  font-weight: 600;
+}
+
+.plan-summary .alert {
+  margin: 0;
+  border-radius: 10px;
+}
+
+.plan-summary-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.plan-summary-notice > div {
+  flex: 1 1 28rem;
+}
+
+.plan-usage-section {
+  margin-block-end: 20px;
+}
+
+.plan-usage-section .plan-usage-heading {
+  margin: 0;
+  color: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.plan-usage-heading .fa {
+  color: var(--plan-accent);
+  margin-inline-end: 6px;
+}
+
+.plan-usage-section > summary {
+  cursor: pointer;
+}
+
+.plan-usage-section > summary:focus-visible {
+  outline: 2px solid var(--plan-accent);
+  outline-offset: 4px;
+}
+
+.plan-usage-section .plan-usage-description {
+  margin: 8px 0 0;
+  color: var(--plan-muted);
+}
+
+.plan-usage-section .table-responsive {
+  margin: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--plan-border);
+}
+
+.plan-usage-section .table {
+  margin: 0;
+}
+
+.plan-usage-section .table > thead > tr > th {
+  border-bottom: 1px solid var(--plan-border);
+  color: var(--plan-muted);
+}
+
+.plan-usage-section .table > tbody > tr > td {
+  border-color: var(--plan-border);
+  padding-block: 12px;
+}
