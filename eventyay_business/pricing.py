@@ -47,6 +47,7 @@ PRICING_PAGE_TEXTS = (
 
 
 PLAN_QUANTITY_DISPLAY_SETTING = "business_pricing_quantity_display"
+PRICING_CATEGORY_ORDER_SETTING = "business_pricing_category_order"
 PLAN_COMPARISON_SWITCHES = {
     "business_pricing_compare_plans": True,
     "business_pricing_show_feature_descriptions": False,
@@ -291,6 +292,39 @@ CATEGORY_ICONS = {
 }
 
 
+def default_pricing_categories() -> list[str]:
+    categories: list[str] = []
+    for cap in default_registry.all():
+        if cap.category not in categories:
+            categories.append(cap.category)
+    return categories
+
+
+def pricing_category_order() -> list[str]:
+    defaults = default_pricing_categories()
+    raw = (
+        GlobalSettingsObject().settings.get(
+            PRICING_CATEGORY_ORDER_SETTING, as_type=str, default=""
+        )
+        or ""
+    )
+    saved = [item.strip() for item in raw.split(",") if item.strip()]
+    if not saved:
+        return defaults
+    ordered = [cat for cat in saved if cat in defaults]
+    for cat in defaults:
+        if cat not in ordered:
+            ordered.append(cat)
+    return ordered
+
+
+def pricing_category_items() -> list[dict[str, str]]:
+    return [
+        {"name": category, "icon": CATEGORY_ICONS.get(category, "fa-sliders")}
+        for category in pricing_category_order()
+    ]
+
+
 def build_plan_comparison_matrix(offers: list[dict], comparison: dict) -> list[dict]:
     """Build category-grouped feature comparison rows across all offered tiers."""
     if not offers:
@@ -389,13 +423,20 @@ def build_plan_comparison_matrix(offers: list[dict], comparison: dict) -> list[d
             }
         )
 
+    saved_order = pricing_category_order()
+    order_index = {name: idx for idx, name in enumerate(saved_order)}
+    ordered_categories = sorted(
+        categories.items(),
+        key=lambda item: (order_index.get(item[0], len(saved_order)), item[0]),
+    )
+
     return [
         {
             "name": category,
             "icon": CATEGORY_ICONS.get(category, "fa-sliders"),
             "rows": rows,
         }
-        for category, rows in categories.items()
+        for category, rows in ordered_categories
     ]
 
 

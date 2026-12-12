@@ -69,3 +69,33 @@ def test_collection_retry_schedule_rejects_invalid_values(value):
 
     assert not form.is_valid()
     assert "business_collection_retry_days" in form.errors
+
+
+@pytest.mark.django_db
+def test_pricing_category_order_controls_and_endpoint(client):
+    from eventyay_business.pricing import pricing_category_order
+
+    user = User.objects.create_user(
+        "business-admin-cat@example.com", "password", is_staff=True
+    )
+    client.force_login(user)
+    user.staffsession_set.create(
+        date_start=now(), session_key=client.session.session_key
+    )
+
+    settings_url = reverse("plugins:eventyay_business:settings")
+    order_url = reverse("plugins:eventyay_business:pricing_categories.order")
+    response = client.get(settings_url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert f'dragsort-url="{order_url}"' in content
+    assert 'dragsort-id="Video"' in content
+    assert 'dragsort-id="Organisation"' in content
+    assert "dragsort.js" in content
+
+    post_response = client.post(order_url, {"order": "Organisation,Video"})
+    assert post_response.status_code == 200
+    assert post_response.json() == {"ok": True}
+
+    order = pricing_category_order()
+    assert order.index("Organisation") < order.index("Video")

@@ -217,7 +217,7 @@
 
 .plan-price-form[hidden],
 .plan-price-voucher[hidden] {
-  display: none;
+  display: none !important;
 }
 
 .plan-price-amount {
@@ -452,10 +452,6 @@
 }
 
 .plan-matrix-scroll {
-  border: 1px solid var(--plan-border);
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 6px 20px #173b590d;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -468,23 +464,45 @@
   table-layout: fixed;
 }
 
+.plan-matrix-table thead tr {
+  height: 1px;
+}
+
 .plan-matrix-table thead th {
   position: sticky;
   top: 0;
   z-index: 4;
+  height: 100%;
   vertical-align: top;
   padding: 18px 16px 16px;
   border-bottom: 1px solid var(--plan-border);
-  background: #fff;
   text-align: left;
+}
+
+.plan-matrix-col-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .plan-matrix-corner {
   width: 28%;
+  background: transparent;
 }
 
 .plan-matrix-col-header {
-  border-left: 1px solid #edf2f7;
+  background: #fff;
+  border-top: 1px solid var(--plan-border);
+  border-left: 1px solid var(--plan-border);
+}
+
+.plan-matrix-col-header:last-child {
+  border-right: 1px solid var(--plan-border);
+  border-top-right-radius: 14px;
+}
+
+.plan-matrix-col-header:nth-child(2) {
+  border-top-left-radius: 14px;
 }
 
 .plan-matrix-col-header.is-current {
@@ -510,11 +528,19 @@
 .plan-matrix-tier-cta {
   display: flex;
   flex-direction: column;
+  flex: 1 0 auto;
   gap: 8px;
 }
 
 .plan-matrix-tier-cta .plan-price-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   margin: 0;
+}
+
+.plan-matrix-tier-cta .plan-price-cta {
+  margin-block-start: auto;
 }
 
 .plan-matrix-tier-cta .plan-price-amount {
@@ -546,9 +572,16 @@
 .plan-matrix-category-row th {
   padding: 12px 16px;
   border-top: 1px solid var(--plan-border);
+  border-right: 1px solid var(--plan-border);
   border-bottom: 1px solid var(--plan-border);
+  border-left: 1px solid var(--plan-border);
   background: #f6f9fc;
   text-align: left;
+}
+
+.plan-matrix-table tbody tr:first-child th {
+  border-top: 0;
+  border-top-left-radius: 14px;
 }
 
 .plan-matrix-category-badge {
@@ -580,19 +613,33 @@
 .plan-matrix-value-cell {
   padding: 13px 16px;
   border-bottom: 1px solid #edf2f7;
+  background: #fff;
   vertical-align: middle;
 }
 
-.plan-matrix-feature-row:last-child .plan-matrix-feature-cell,
-.plan-matrix-feature-row:last-child .plan-matrix-value-cell {
-  border-bottom: 0;
-}
-
 .plan-matrix-feature-cell {
+  border-left: 1px solid var(--plan-border);
   font-weight: 500;
   color: var(--plan-ink);
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+.plan-matrix-value-cell:last-child {
+  border-right: 1px solid var(--plan-border);
+}
+
+.plan-matrix-feature-row:last-child .plan-matrix-feature-cell,
+.plan-matrix-feature-row:last-child .plan-matrix-value-cell {
+  border-bottom: 1px solid var(--plan-border);
+}
+
+.plan-matrix-feature-row:last-child .plan-matrix-feature-cell {
+  border-bottom-left-radius: 14px;
+}
+
+.plan-matrix-feature-row:last-child .plan-matrix-value-cell:last-child {
+  border-bottom-right-radius: 14px;
 }
 
 .plan-matrix-feature-name {
@@ -672,7 +719,7 @@
 
 .plan-matrix-multiplier {
   color: var(--plan-accent);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 

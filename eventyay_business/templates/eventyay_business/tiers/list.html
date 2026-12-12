@@ -1,5 +1,10 @@
 {% extends "pretixcontrol/admin/base.html" %}
-{% load i18n %}
+{% load i18n static %}
+
+{% block custom_header %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'orga/css/dragsort.css' %}">
+{% endblock %}
 
 {% block title %}
     {% trans "Tiers" %}
@@ -22,10 +27,15 @@
             </p>
         </div>
     {% else %}
+        <p class="text-muted">
+            {% trans "Drag tiers using the handle to change their order on the pricing and plan pages." %}
+        </p>
+        {% csrf_token %}
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>
                     <tr>
+                        <th class="dragsort-handle-column"></th>
                         <th>{% trans "Name" %}</th>
                         <th>{% trans "Status" %}</th>
                         <th>{% trans "Public" %}</th>
@@ -33,9 +43,13 @@
                         <th></th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody dragsort-url="{% url 'plugins:eventyay_business:tiers.reorder' %}">
                     {% for tier in tiers %}
-                        <tr>
+                        <tr dragsort-id="{{ tier.pk }}">
+                            <td class="dragsort-handle-column">
+                                {% blocktrans with name=tier.name asvar move_label %}Move {{ name }}{% endblocktrans %}
+                                {% include "common/includes/drag_handle.html" with label=move_label %}
+                            </td>
                             <td>
                                 <strong><a href="{% url 'plugins:eventyay_business:tiers.detail' pk=tier.pk %}">{{ tier.name }}</a></strong>
                             </td>
@@ -80,5 +94,6 @@
                 </tbody>
             </table>
         </div>
+        <script type="module" src="{% static 'orga/js/dragsort.js' %}"></script>
     {% endif %}
 {% endblock %}

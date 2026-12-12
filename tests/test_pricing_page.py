@@ -408,10 +408,17 @@ def test_public_pricing_compares_successive_public_plans(
     assert "Compare plans" in matrix_html
     assert "Organisation" in matrix_html
     assert "Video" in matrix_html
+    assert matrix_html.index("Video") < matrix_html.index("Organisation")
     assert "Jitsi Video Rooms" in matrix_html
     assert "Spatial Networking Lounge" in matrix_html
     assert ("8 admin seats" in matrix_html) == exact
     assert ("4× Standard" in matrix_html) == relative
+
+    settings.set("business_pricing_category_order", "Organisation,Video")
+    reordered_matrix = (
+        client.get(pricing_url).content.decode().split('id="compare-plans"', 1)[1]
+    )
+    assert reordered_matrix.index("Organisation") < reordered_matrix.index("Video")
 
     assert 'id="plan-quantity-display"' not in content
 
