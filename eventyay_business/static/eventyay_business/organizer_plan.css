@@ -6,42 +6,6 @@
   z-index: 2040;
 }
 
-.plan-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
-  padding: 14px 16px;
-  margin-bottom: 20px;
-  background: #f8f9fa;
-  border: 1px solid #e2e6ea;
-  border-radius: 4px;
-}
-
-.plan-toolbar-status {
-  font-size: 14px;
-  color: #333;
-}
-
-.plan-voucher-inline {
-  margin: 0;
-  min-width: 240px;
-}
-
-.plan-voucher-inline .input-group {
-  max-width: 280px;
-}
-
-.plan-voucher-inline .help-block {
-  margin: 4px 0 0;
-  font-size: 12px;
-}
-
-.plan-voucher-inline .help-block:empty {
-  display: none;
-}
-
 .plan-billing-note {
   font-size: 13px;
   color: #555;

@@ -1,3 +1,64 @@
+.plan-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px 16px;
+  margin-block-end: 20px;
+  border: 1px solid #d8e4ef;
+  border-radius: 12px;
+  background: #f6f9fc;
+}
+
+.plan-toolbar-status {
+  grid-column: 1;
+  margin: 0;
+  color: #17324a;
+  overflow-wrap: anywhere;
+}
+
+.plan-toolbar > .plan-interval-toggle {
+  grid-column: 2;
+}
+
+.plan-voucher-inline {
+  grid-column: 3;
+  justify-self: end;
+  width: min(100%, 320px);
+  min-width: 0;
+}
+
+.plan-voucher-inline .input-group {
+  width: 100%;
+}
+
+.plan-voucher-inline .form-control,
+.plan-voucher-inline .btn {
+  height: 40px;
+}
+
+.plan-voucher-inline .help-block {
+  margin: 6px 0 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.plan-voucher-inline .help-block:empty {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .plan-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .plan-voucher-inline {
+    width: 100%;
+  }
+}
+
 .plan-public-controls {
   display: flex;
   flex-wrap: wrap;

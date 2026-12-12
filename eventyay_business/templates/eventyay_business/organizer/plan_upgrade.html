@@ -37,7 +37,7 @@
         <div class="plan-voucher-inline" id="plan-voucher"
              data-quote-url="{% url 'plugins:eventyay_business:organizer.voucher.quote' organizer=request.organizer.slug %}"
              data-error-message="{% trans 'The voucher could not be checked. Please try again.' %}">
-            <div class="input-group input-group-sm">
+            <div class="input-group">
                 <input type="text" id="plan-voucher-code" class="form-control"
                        placeholder="{% trans 'Voucher code' %}"
                        aria-label="{% trans 'Have a voucher code?' %}"
