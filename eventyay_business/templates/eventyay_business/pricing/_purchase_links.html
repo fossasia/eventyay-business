@@ -4,8 +4,12 @@
     {% translate "Choose this plan" %}
   </a>
 {% elif purchase_links %}
-  <details class="pricing-organizer-choice">
-    <summary class="btn btn-primary plan-price-cta">{% translate "Choose this plan" %} <i class="fa fa-angle-down" aria-hidden="true"></i></summary>
+  <details class="pricing-organizer-choice" name="pricing-organizers">
+    <summary class="btn btn-primary plan-price-cta">
+      {% translate "Choose this plan" %}
+      <span class="sr-only">{{ item.tier.name }}</span>
+      <i class="fa fa-angle-down" aria-hidden="true"></i>
+    </summary>
     <ul class="list-unstyled pricing-organizer-list">
       {% for link in purchase_links %}
         <li><a href="{{ link.url }}">{{ link.organizer.name }}</a></li>

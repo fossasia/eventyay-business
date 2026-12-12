@@ -332,6 +332,14 @@
   cursor: pointer;
 }
 
+.pricing-organizer-choice {
+  position: relative;
+}
+
+.pricing-organizer-choice[open] summary .fa-angle-down {
+  transform: rotate(180deg);
+}
+
 .pricing-organizer-choice summary {
   list-style: none;
 }
@@ -341,14 +349,36 @@
 }
 
 .pricing-organizer-list {
-  display: grid;
-  gap: 4px;
-  margin-block: 6px 0;
+  position: absolute;
+  z-index: 10;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  max-height: min(40vh, 280px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--plan-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px #173b5926;
 }
 
 .pricing-organizer-list a {
-  display: block;
-  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--plan-ink);
+  overflow-wrap: anywhere;
+}
+
+.pricing-organizer-list a:hover,
+.pricing-organizer-list a:focus-visible {
+  background: #edf4fa;
+  color: var(--plan-accent);
+  text-decoration: none;
 }
 
 .plan-tier-card :focus-visible,

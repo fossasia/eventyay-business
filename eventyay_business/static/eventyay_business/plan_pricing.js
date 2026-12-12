@@ -31,4 +31,28 @@ export function initBillingIntervalToggle() {
     selectInterval(initial);
 }
 
+function initOrganizerChoices() {
+    const choices = document.querySelectorAll('.pricing-organizer-choice');
+    if (!choices.length) return;
+
+    function closeOutside(event) {
+        for (const choice of choices) {
+            if (choice.open && !choice.contains(event.target)) {
+                choice.open = false;
+            }
+        }
+    }
+
+    document.addEventListener('click', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        const choice = document.querySelector('.pricing-organizer-choice[open]');
+        if (!choice) return;
+        choice.open = false;
+        choice.querySelector('summary').focus();
+    });
+}
+
 initBillingIntervalToggle();
+initOrganizerChoices();

@@ -324,7 +324,10 @@ def test_signed_in_organiser_goes_to_plan_purchase(
     globex = add_organizer(user_client.user, "Globex", "globex")
     content = user_client.get(pricing_url).content.decode()
 
-    assert "pricing-organizer-choice" in content
+    assert content.count('name="pricing-organizers"') == content.count(
+        'class="plan-tier-card"'
+    )
+    assert 'name="pricing-organizers"' in content
     assert f'href="{acme_upgrade}"' in content
     assert (
         reverse(
