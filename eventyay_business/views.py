@@ -8,7 +8,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Prefetch, Q, Sum
+from django.db.models import Max, Prefetch, Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -28,6 +28,7 @@ from django.views.generic import (
 from django_scopes import scope
 from eventyay.base.models import Event, Organizer, User
 from eventyay.base.models.organizer import OrganizerBillingModel
+from eventyay.base.settings import GlobalSettingsObject
 from eventyay.control.permissions import (
     AdministratorPermissionRequiredMixin,
     EventPermissionRequiredMixin,
@@ -115,8 +116,12 @@ from .platform_fee_ledger import (
     organizer_consolidated_billing_enabled,
 )
 from .pricing import (
+    PRICING_CATEGORY_ORDER_SETTING,
+    build_plan_comparison_matrix,
+    default_pricing_categories,
     offer_billing_intervals,
     plan_comparison_settings,
+    pricing_category_items,
     public_tier_offers,
 )
 from .reconciliation import (
@@ -168,6 +173,70 @@ class TierListView(AdministratorPermissionRequiredMixin, ListView):
     context_object_name = "tiers"
 
 
+class TierReorderView(AdministratorPermissionRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        raw_order = request.POST.get("order", "")
+        ordered_ids: list[int] = []
+        seen: set[int] = set()
+        for part in raw_order.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                tier_id = int(part)
+            except ValueError:
+                continue
+            if tier_id not in seen:
+                seen.add(tier_id)
+                ordered_ids.append(tier_id)
+
+        if not ordered_ids:
+            return JsonResponse(
+                {"ok": False, "error": "No valid tier IDs provided."}, status=400
+            )
+
+        with transaction.atomic():
+            position = 10
+            for tier_id in ordered_ids:
+                updated = Tier.objects.filter(pk=tier_id).update(display_order=position)
+                if updated:
+                    position += 10
+            remaining = Tier.objects.exclude(pk__in=seen).order_by(
+                "display_order", "id"
+            )
+            for tier in remaining:
+                Tier.objects.filter(pk=tier.pk).update(display_order=position)
+                position += 10
+
+        return JsonResponse({"ok": True})
+
+
+class PricingCategoryOrderView(AdministratorPermissionRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        raw_order = request.POST.get("order", "")
+        defaults = default_pricing_categories()
+        allowed = set(defaults)
+        ordered: list[str] = []
+        for part in raw_order.split(","):
+            category = part.strip()
+            if category and category in allowed and category not in ordered:
+                ordered.append(category)
+
+        if not ordered:
+            return JsonResponse(
+                {"ok": False, "error": "No valid categories provided."}, status=400
+            )
+
+        for category in defaults:
+            if category not in ordered:
+                ordered.append(category)
+
+        GlobalSettingsObject().settings.set(
+            PRICING_CATEGORY_ORDER_SETTING, ",".join(ordered)
+        )
+        return JsonResponse({"ok": True})
+
+
 class TierCreateView(AdministratorPermissionRequiredMixin, CreateView):
     model = Tier
     form_class = TierForm
@@ -175,6 +244,8 @@ class TierCreateView(AdministratorPermissionRequiredMixin, CreateView):
 
     @transaction.atomic
     def form_valid(self, form):
+        max_order = Tier.objects.aggregate(max_order=Max("display_order"))["max_order"]
+        form.instance.display_order = (max_order + 10) if max_order is not None else 0
         self.object = form.save()
         # Create initial draft TierVersion with standard capabilities seeded
         version = TierVersion.objects.create(
@@ -685,6 +756,7 @@ class OrganizerPlanUpgradeView(
                 item["relation"] = "select"
 
         ctx["tier_list"] = tier_list
+        ctx["comparison_matrix"] = build_plan_comparison_matrix(tier_list, comparison)
         ctx["has_downgrade_option"] = any(
             item["relation"] == "downgrade" for item in tier_list
         )
@@ -3251,6 +3323,7 @@ class GlobalBusinessSettingsView(AdministratorPermissionRequiredMixin, FormView)
         context = super().get_context_data(**kwargs)
         if "invoice_form" not in context:
             context["invoice_form"] = self.get_invoice_form()
+        context["pricing_categories"] = pricing_category_items()
         return context
 
     def post(self, request, *args, **kwargs):

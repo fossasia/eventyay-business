@@ -1,0 +1,132 @@
+{% load i18n %}
+{% if comparison_matrix and tier_list %}
+  <section class="plan-comparison-section" id="compare-plans" aria-labelledby="compare-plans-heading">
+    <div class="plan-comparison-header">
+      <h2 id="compare-plans-heading" class="plan-comparison-title">{% translate "Compare plans" %}</h2>
+      <p class="plan-comparison-subtitle">
+        {% translate "Side-by-side breakdown of features and allowances across every plan." %}
+      </p>
+    </div>
+
+    <div class="plan-matrix-scroll">
+      <table class="plan-matrix-table">
+        <thead>
+          <tr>
+            <th scope="col" class="plan-matrix-corner">
+              <span class="sr-only">{% translate "Feature" %}</span>
+            </th>
+            {% for item in tier_list %}
+              <th scope="col"
+                  class="plan-matrix-col-header{% if item.is_current %} is-current{% endif %}"
+                  data-plan-tier>
+                <div class="plan-matrix-col-inner">
+                  <div class="plan-matrix-tier-head">
+                    <span class="plan-matrix-tier-name">{{ item.tier.name }}</span>
+                    {% if item.is_current %}
+                      <span class="plan-current-badge">{% translate "Current" %}</span>
+                    {% endif %}
+                  </div>
+
+                  {% if matrix_mode == "upgrade" %}
+                    <div class="plan-matrix-tier-cta">
+                      {% include "eventyay_business/organizer/_upgrade_price_cta.html" with compact=True %}
+                    </div>
+                  {% else %}
+                    <div class="plan-matrix-tier-cta">
+                      {% for price in item.paid_prices %}
+                        <div class="plan-price-form" data-billing-interval="{{ price.billing_interval }}">
+                          <div class="plan-price-amount">{{ price.amount }} {{ price.currency }}</div>
+                          <div class="plan-price-interval">/ {{ price.get_billing_interval_display }}</div>
+                        </div>
+                      {% empty %}
+                        <div class="plan-price-form">
+                          <div class="plan-price-amount">
+                            {% if item.prices or item.tier.slug == "free" %}{% translate "Free" %}{% else %}{% translate "Contact us" %}{% endif %}
+                          </div>
+                          {% if item.prices or item.tier.slug == "free" %}
+                            <div class="plan-price-interval">{% translate "Free forever" %}</div>
+                          {% endif %}
+                        </div>
+                      {% endfor %}
+
+                      {% if page.show_signup_button %}
+                        {% if purchase_links|length == 1 %}
+                          <a class="btn btn-primary btn-sm plan-price-cta" href="{{ purchase_links.0.url }}">
+                            {% translate "Choose this plan" %}
+                          </a>
+                        {% elif purchase_links %}
+                          <a class="btn btn-primary btn-sm plan-price-cta" href="#plan-cards">
+                            {% translate "Choose this plan" %}
+                          </a>
+                        {% else %}
+                          {% url 'eventyay_common:dashboard' as dashboard_url %}
+                          <a class="btn btn-primary btn-sm plan-price-cta" href="{{ page.signup_url|default:dashboard_url }}">
+                            {% if page.signup_label %}{{ page.signup_label }}{% else %}{% translate "Get started" %}{% endif %}
+                          </a>
+                        {% endif %}
+                      {% endif %}
+                    </div>
+                  {% endif %}
+                </div>
+              </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for category in comparison_matrix %}
+            <tr class="plan-matrix-category-row">
+              <th scope="colgroup" colspan="{{ tier_list|length|add:1 }}">
+                <span class="plan-matrix-category-badge">
+                  <i class="fa {{ category.icon }}" aria-hidden="true"></i>
+                  <span>{{ category.name }}</span>
+                </span>
+              </th>
+            </tr>
+            {% for row in category.rows %}
+              <tr class="plan-matrix-feature-row">
+                <th scope="row" class="plan-matrix-feature-cell">
+                  <div class="plan-matrix-feature-name">
+                    <span>{{ row.label }}</span>
+                    {% if row.description %}
+                      <span class="plan-matrix-info-icon"
+                            tabindex="0"
+                            title="{{ row.description }}"
+                            aria-label="{{ row.label }}: {{ row.description }}">
+                        <i class="fa fa-info-circle" aria-hidden="true"></i>
+                      </span>
+                    {% endif %}
+                  </div>
+                  {% if comparison.show_feature_descriptions and row.description %}
+                    <p class="plan-matrix-feature-desc">{{ row.description }}</p>
+                  {% endif %}
+                </th>
+                {% for cell in row.cells %}
+                  <td class="plan-matrix-value-cell{% if cell.exception %} is-exception{% endif %}">
+                    {% if cell.kind == "included" %}
+                      <span class="plan-matrix-check" aria-label="{% translate 'Included' %}">
+                        <i class="fa fa-check" aria-hidden="true"></i>
+                      </span>
+                    {% elif cell.kind == "excluded" %}
+                      <span class="plan-matrix-dash" aria-label="{% translate 'Not included' %}">—</span>
+                    {% else %}
+                      <div class="plan-matrix-value">
+                        {% if cell.value %}
+                          <strong>{{ cell.value }}</strong>
+                        {% endif %}
+                        {% if cell.multiplier %}
+                          <span class="plan-matrix-multiplier">
+                            {% blocktranslate with ratio=cell.multiplier|floatformat:"-2" previous=cell.previous_tier_name %}{{ ratio }}× {{ previous }}{% endblocktranslate %}
+                          </span>
+                        {% endif %}
+                      </div>
+                    {% endif %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
