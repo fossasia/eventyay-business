@@ -100,6 +100,13 @@ def add_organizer(user, name, slug):
     return organizer
 
 
+def assert_account_sidebar(response):
+    links = {item["url"] for item in response.context["nav_items"]}
+    assert reverse("eventyay_common:orders") in links
+    assert reverse("plugins:eventyay_business:settings") not in links
+    assert reverse("plugins:eventyay_business:tiers.list") not in links
+
+
 def used_templates(response) -> set[str]:
     return {template.name for template in response.templates}
 
@@ -116,6 +123,7 @@ def test_public_pricing_page_lists_published_public_tiers_and_addons(
     assert response.status_code == 200
     assert PRICING_TEMPLATE in used_templates(response)
     content = response.content.decode()
+    assert 'id="startpage-sidebar"' not in content
     assert "Plus Plan" in content
     assert "69.00 EUR" in content
     assert "Exhibition Module" in content
@@ -171,6 +179,7 @@ def test_admins_always_see_pricing_page(
     assert b"Plus Plan" in response.content
     # Outside admin mode, administrators see the page as other users do.
     assert "can see this page" not in response.content.decode()
+    assert_account_sidebar(response)
 
     session = admin_user_client.session
     session.save()
@@ -178,7 +187,9 @@ def test_admins_always_see_pricing_page(
         user=User.objects.get(email="pricing-admin@example.com"),
         session_key=session.session_key,
     )
-    content = admin_user_client.get(pricing_url).content.decode()
+    response = admin_user_client.get(pricing_url)
+    assert_account_sidebar(response)
+    content = response.content.decode()
     assert "Only platform administrators can see this page" in content
 
     set_visibility(PricingPageVisibility.SIGNED_IN)
@@ -302,7 +313,9 @@ def test_signed_in_organiser_goes_to_plan_purchase(
         kwargs={"organizer": acme.slug},
     )
 
-    content = user_client.get(pricing_url).content.decode()
+    response = user_client.get(pricing_url)
+    assert_account_sidebar(response)
+    content = response.content.decode()
 
     assert f'href="{acme_upgrade}"' in content
     assert "Choose this plan" in content

@@ -535,10 +535,6 @@ if nav_global:
         # Only show them in the admin navigation area, not in public-facing or common user dashboards.
         is_admin_area = (
             url.namespace == "eventyay_admin"
-            or (
-                url.namespace == "plugins:eventyay_business"
-                and not url.url_name.startswith("organizer.")
-            )
             or url.url_name.startswith("admin.")
             or path.startswith("/admin/")
         )
