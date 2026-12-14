@@ -247,6 +247,9 @@ def test_organizer_cards_show_the_same_plan_comparison(client, lifecycle_data):
     assert "2 admin seats" in content
     assert "6 admin seats" in content
     assert "plan_pricing.css" in content
+    assert 'id="compare-plans"' in content
+    assert "Compare plans" in content
+    assert "Team Admin Seats" in content
     assert 'id="plan-quantity-display"' not in content
 
     GlobalSettingsObject().settings.set(
@@ -254,5 +257,6 @@ def test_organizer_cards_show_the_same_plan_comparison(client, lifecycle_data):
     )
     content = _get(client, user, organizer, "organizer.plan.upgrade")
     assert f"3× the allowance in {free_tier.name}" in content
+    assert f"3× {free_tier.name}" in content
     assert "6 admin seats" not in content
     assert 'id="plan-quantity-display"' not in content

@@ -12,7 +12,17 @@ urlpatterns = [
         name="settings",
     ),
     path(
+        "admin/global/business/pricing-categories/order/",
+        views.PricingCategoryOrderView.as_view(),
+        name="pricing_categories.order",
+    ),
+    path(
         "admin/global/business/tiers/", views.TierListView.as_view(), name="tiers.list"
+    ),
+    path(
+        "admin/global/business/tiers/reorder/",
+        views.TierReorderView.as_view(),
+        name="tiers.reorder",
     ),
     path(
         "admin/global/business/tiers/create/",

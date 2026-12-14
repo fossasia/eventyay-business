@@ -1,0 +1,115 @@
+{% load i18n %}
+{% if item.prices %}
+  {% for price in item.prices %}
+    <form method="post"
+          action="{% url 'plugins:eventyay_business:organizer.plan.upgrade' organizer=request.organizer.slug %}"
+          class="plan-price-form"
+          data-billing-interval="{{ price.billing_interval }}"
+          {% if price.amount > 0 and not item.is_current or price.amount > 0 and item.is_current and current_billing_interval and price.billing_interval != current_billing_interval %}data-tier-price-id="{{ price.id }}"{% endif %}>
+      {% csrf_token %}
+      <input type="hidden" name="tier_price_id" value="{{ price.id }}">
+      <input type="hidden" name="voucher_code" value="" data-voucher-code>
+
+      <div class="plan-price-amount">
+        {% if price.amount == 0 and item.tier.slug == "free" %}
+          {% trans "Free" %}
+        {% else %}
+          {{ price.amount }} {{ price.currency }}
+        {% endif %}
+      </div>
+      <div class="plan-price-interval">
+        {% if price.amount == 0 and item.tier.slug == "free" %}
+          {% if compact %}{% trans "Free forever" %}{% else %}{% trans "Always free — no credit card required" %}{% endif %}
+        {% else %}
+          / {{ price.get_billing_interval_display }}
+        {% endif %}
+      </div>
+      {% if not compact %}
+        <div class="text-success plan-price-voucher" data-voucher-result hidden></div>
+      {% endif %}
+
+      {% if item.is_current %}
+        {% if price.amount == 0 or not current_billing_interval or price.billing_interval == current_billing_interval %}
+          <button type="button" class="btn btn-default btn-sm plan-price-cta" disabled>
+            {% trans "Current plan" %}
+          </button>
+        {% else %}
+          <button type="submit" class="btn btn-primary btn-sm plan-price-cta">
+            <i class="fa fa-exchange" aria-hidden="true"></i>
+            {% blocktrans with interval=price.get_billing_interval_display %}Switch to {{ interval }}{% endblocktrans %}
+          </button>
+        {% endif %}
+      {% elif price.amount > 0 %}
+        {% if item.relation == "downgrade" %}
+          <button type="button"
+                  class="btn btn-default btn-sm plan-price-cta"
+                  data-toggle="modal"
+                  data-target="#downgradePlanModal"
+                  data-downgrade-trigger
+                  data-downgrade-tier="{{ item.tier.name }}"
+                  data-downgrade-price-id="{{ price.id }}">
+            <i class="fa fa-arrow-down" aria-hidden="true"></i> {% trans "Downgrade" %}
+          </button>
+        {% elif item.relation == "upgrade" %}
+          <button type="submit" class="btn btn-primary btn-sm plan-price-cta">
+            <i class="fa fa-arrow-up" aria-hidden="true"></i> {% trans "Upgrade" %}
+          </button>
+        {% else %}
+          <button type="submit" class="btn btn-primary btn-sm plan-price-cta">
+            <i class="fa fa-credit-card" aria-hidden="true"></i> {% trans "Select" %}
+          </button>
+        {% endif %}
+      {% elif item.relation == "downgrade" %}
+        <button type="button"
+                class="btn btn-default btn-sm plan-price-cta"
+                data-toggle="modal"
+                data-target="#downgradePlanModal"
+                data-downgrade-trigger
+                data-downgrade-tier="{{ item.tier.name }}"
+                data-downgrade-price-id="{{ price.id }}">
+          <i class="fa fa-arrow-down" aria-hidden="true"></i> {% trans "Downgrade to Free" %}
+        </button>
+      {% else %}
+        <button type="submit" class="btn btn-success btn-sm plan-price-cta">
+          <i class="fa fa-check" aria-hidden="true"></i> {% trans "Free" %}
+        </button>
+      {% endif %}
+    </form>
+  {% endfor %}
+{% else %}
+  {% if item.is_current %}
+    <div class="plan-price-form">
+      <div class="plan-price-amount">{% trans "Free" %}</div>
+      <div class="plan-price-interval">
+        {% if compact %}{% trans "Free forever" %}{% else %}{% trans "Always free — no credit card required" %}{% endif %}
+      </div>
+      <button type="button" class="btn btn-default btn-sm plan-price-cta" disabled>
+        {% trans "Current plan" %}
+      </button>
+    </div>
+  {% elif item.tier.slug == "free" %}
+    <form method="post" action="{% url 'plugins:eventyay_business:organizer.plan.upgrade' organizer=request.organizer.slug %}" class="plan-price-form">
+      {% csrf_token %}
+      <input type="hidden" name="tier_version_id" value="{{ item.version.id }}">
+      <div class="plan-price-amount">{% trans "Free" %}</div>
+      <div class="plan-price-interval">
+        {% if compact %}{% trans "Free forever" %}{% else %}{% trans "Always free — no credit card required" %}{% endif %}
+      </div>
+      {% if item.relation == "downgrade" %}
+        <button type="button"
+                class="btn btn-default btn-sm plan-price-cta"
+                data-toggle="modal"
+                data-target="#downgradePlanModal"
+                data-downgrade-trigger
+                data-downgrade-tier="{{ item.tier.name }}"
+                data-downgrade-version-id="{{ item.version.id }}">
+          <i class="fa fa-arrow-down" aria-hidden="true"></i> {% trans "Downgrade to Free" %}
+        </button>
+      {% endif %}
+    </form>
+  {% else %}
+    <p class="plan-price-interval">
+      {% trans "No pricing options available." %}
+    </p>
+  {% endif %}
+{% endif %}

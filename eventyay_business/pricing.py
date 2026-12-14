@@ -15,7 +15,7 @@ from eventyay.base.settings import GlobalSettingsObject
 from eventyay.common.permissions import is_admin_mode_active
 from eventyay.eventyay_common.navigation import get_global_navigation
 
-from .capabilities import CapabilityValueType
+from .capabilities import CapabilityValueType, default_registry
 from .models import (
     AddonDefinition,
     BillingInterval,
@@ -47,6 +47,7 @@ PRICING_PAGE_TEXTS = (
 
 
 PLAN_QUANTITY_DISPLAY_SETTING = "business_pricing_quantity_display"
+PRICING_CATEGORY_ORDER_SETTING = "business_pricing_category_order"
 PLAN_COMPARISON_SWITCHES = {
     "business_pricing_compare_plans": True,
     "business_pricing_show_feature_descriptions": False,
@@ -139,6 +140,44 @@ def feature_comparison_key(entitlement: TierEntitlement) -> tuple:
     return ("value", unit, currency), value
 
 
+def _numeric_entitlement_diff(
+    ent: TierEntitlement,
+    earlier: TierEntitlement | None,
+    quantity_display: str,
+) -> tuple[Decimal | None, bool]:
+    signature, value = feature_comparison_key(ent)
+    earlier_signature, earlier_value = (
+        feature_comparison_key(earlier) if earlier else (None, None)
+    )
+    multiplier = None
+    exception = False
+    if earlier:
+        comparable = (
+            signature == earlier_signature
+            and isinstance(value, (int, Decimal))
+            and isinstance(earlier_value, (int, Decimal))
+        )
+        capability = ent.capability_def
+        if (
+            comparable
+            and capability
+            and capability.value_type == CapabilityValueType.INTEGER
+        ):
+            exception = value < earlier_value
+            if quantity_display != PlanQuantityDisplay.EXACT and earlier_value > 0:
+                ratio = Decimal(value) / earlier_value
+                if ratio >= Decimal("0.01") and ratio != 1:
+                    multiplier = ratio
+        elif comparable and ent.capability in (
+            "commerce.platform_fee_percent",
+            "registration.free_overage_price",
+        ):
+            exception = value > earlier_value
+        else:
+            exception = True
+    return multiplier, exception
+
+
 def compare_plan_features(
     entitlements: list[TierEntitlement],
     previous_entitlements: list[TierEntitlement],
@@ -161,33 +200,9 @@ def compare_plan_features(
                 features.append(PlanFeature(ent, _("Not included"), exception=True))
             continue
 
-        multiplier = None
-        exception = False
-        if earlier:
-            comparable = (
-                signature == earlier_signature
-                and isinstance(value, (int, Decimal))
-                and isinstance(earlier_value, (int, Decimal))
-            )
-            capability = ent.capability_def
-            if (
-                comparable
-                and capability
-                and capability.value_type == CapabilityValueType.INTEGER
-            ):
-                exception = value < earlier_value
-                if quantity_display != PlanQuantityDisplay.EXACT and earlier_value > 0:
-                    ratio = Decimal(value) / earlier_value
-                    if ratio >= Decimal("0.01"):
-                        multiplier = ratio
-            elif comparable and ent.capability in (
-                "commerce.platform_fee_percent",
-                "registration.free_overage_price",
-            ):
-                exception = value > earlier_value
-            else:
-                exception = True
-
+        multiplier, exception = _numeric_entitlement_diff(
+            ent, earlier, quantity_display
+        )
         value_label = ent.formatted_display_value
         if multiplier is not None and quantity_display == PlanQuantityDisplay.RELATIVE:
             value_label = ""
@@ -266,6 +281,165 @@ def public_tier_offers(comparison: dict) -> list[dict]:
     return offers
 
 
+CATEGORY_ICONS = {
+    "Video": "fa-video-camera",
+    "Email": "fa-envelope-o",
+    "Organisation": "fa-users",
+    "Developer & API": "fa-code",
+    "Commerce": "fa-credit-card",
+    "Registration": "fa-ticket",
+    "Support": "fa-life-ring",
+}
+
+
+def default_pricing_categories() -> list[str]:
+    categories: list[str] = []
+    for cap in default_registry.all():
+        if cap.category not in categories:
+            categories.append(cap.category)
+    return categories
+
+
+def pricing_category_order() -> list[str]:
+    defaults = default_pricing_categories()
+    raw = (
+        GlobalSettingsObject().settings.get(
+            PRICING_CATEGORY_ORDER_SETTING, as_type=str, default=""
+        )
+        or ""
+    )
+    saved = [item.strip() for item in raw.split(",") if item.strip()]
+    if not saved:
+        return defaults
+    ordered = [cat for cat in saved if cat in defaults]
+    for cat in defaults:
+        if cat not in ordered:
+            ordered.append(cat)
+    return ordered
+
+
+def pricing_category_items() -> list[dict[str, str]]:
+    return [
+        {"name": category, "icon": CATEGORY_ICONS.get(category, "fa-sliders")}
+        for category in pricing_category_order()
+    ]
+
+
+def build_plan_comparison_matrix(offers: list[dict], comparison: dict) -> list[dict]:
+    """Build category-grouped feature comparison rows across all offered tiers."""
+    if not offers:
+        return []
+
+    show_dev = comparison.get("show_developer_features", True)
+    quantity_display = comparison.get("quantity_display", PlanQuantityDisplay.EXACT)
+
+    tier_entitlements = []
+    seen_caps: dict[str, TierEntitlement] = {}
+    for offer in offers:
+        by_cap = {}
+        for ent in offer["version"].entitlements.all():
+            if not show_dev and ent.capability_audience == "developer":
+                continue
+            by_cap[ent.capability] = ent
+            seen_caps.setdefault(ent.capability, ent)
+        tier_entitlements.append(by_cap)
+
+    if not seen_caps:
+        return []
+
+    ordered_caps: list[str] = [
+        cap.name for cap in default_registry.all() if cap.name in seen_caps
+    ]
+    extra_caps = sorted(
+        (name for name in seen_caps if name not in ordered_caps),
+        key=lambda name: (
+            (
+                seen_caps[name].capability_def.category
+                if seen_caps[name].capability_def
+                else "General"
+            ),
+            str(seen_caps[name].capability_label),
+            name,
+        ),
+    )
+    ordered_caps.extend(extra_caps)
+
+    categories: dict[str, list[dict]] = {}
+    for cap_name in ordered_caps:
+        sample = seen_caps[cap_name]
+        cap_def = sample.capability_def
+        category = cap_def.category if cap_def else _("General")
+        cells = []
+        for idx, offer in enumerate(offers):
+            ent = tier_entitlements[idx].get(cap_name)
+            earlier = tier_entitlements[idx - 1].get(cap_name) if idx > 0 else None
+            prev_name = offers[idx - 1]["tier"].name if idx > 0 else None
+            if ent is None:
+                cells.append(
+                    {
+                        "kind": "excluded",
+                        "value": "",
+                        "multiplier": None,
+                        "previous_tier_name": prev_name,
+                        "exception": False,
+                    }
+                )
+            elif ent.is_boolean:
+                cells.append(
+                    {
+                        "kind": "included" if ent.is_enabled else "excluded",
+                        "value": "",
+                        "multiplier": None,
+                        "previous_tier_name": prev_name,
+                        "exception": False,
+                    }
+                )
+            else:
+                multiplier, exception = _numeric_entitlement_diff(
+                    ent, earlier, quantity_display
+                )
+                value_label = ent.formatted_display_value
+                if (
+                    multiplier is not None
+                    and quantity_display == PlanQuantityDisplay.RELATIVE
+                ):
+                    value_label = ""
+                cells.append(
+                    {
+                        "kind": "value",
+                        "value": value_label,
+                        "multiplier": multiplier,
+                        "previous_tier_name": prev_name,
+                        "exception": exception,
+                    }
+                )
+
+        categories.setdefault(category, []).append(
+            {
+                "capability": cap_name,
+                "label": sample.capability_label,
+                "description": sample.capability_description,
+                "cells": cells,
+            }
+        )
+
+    saved_order = pricing_category_order()
+    order_index = {name: idx for idx, name in enumerate(saved_order)}
+    ordered_categories = sorted(
+        categories.items(),
+        key=lambda item: (order_index.get(item[0], len(saved_order)), item[0]),
+    )
+
+    return [
+        {
+            "name": category,
+            "icon": CATEGORY_ICONS.get(category, "fa-sliders"),
+            "rows": rows,
+        }
+        for category, rows in ordered_categories
+    ]
+
+
 def offer_billing_intervals(offers: list[dict]) -> list[tuple[str, str]]:
     available = {
         price.billing_interval
@@ -329,6 +503,11 @@ class BusinessPricingView(TemplateView):
             ]
         context["comparison"] = comparison
         context["tier_list"] = tier_list
+        context["comparison_matrix"] = (
+            build_plan_comparison_matrix(tier_list, comparison)
+            if page["show_features"]
+            else []
+        )
         intervals = offer_billing_intervals(tier_list)
         context["billing_intervals"] = intervals
         context["default_billing_interval"] = intervals[0][0] if intervals else None

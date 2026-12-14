@@ -3,7 +3,7 @@ export function initBillingIntervalToggle() {
     if (!toggle) return;
 
     const buttons = Array.from(toggle.querySelectorAll('[data-interval-option]'));
-    const cards = Array.from(document.querySelectorAll('.plan-tier-card'));
+    const cards = Array.from(document.querySelectorAll('.plan-tier-card, [data-plan-tier]'));
     if (!buttons.length || !cards.length) return;
 
     function selectInterval(interval) {

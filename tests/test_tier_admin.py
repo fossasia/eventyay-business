@@ -1,7 +1,7 @@
 import pytest
 from django.urls import reverse
 from django.utils.timezone import now
-from eventyay.base.models import Organizer
+from eventyay.base.models import Organizer, User
 
 from eventyay_business.models import (
     Subscription,
@@ -354,7 +354,6 @@ from django.test import override_settings
 def test_organizer_plan_view_audience_split(business_admin_client):
     """organizer_entitlements and developer_entitlements are split correctly by audience."""
     from django.urls import reverse
-    from eventyay.base.models import Organizer
 
     org = Organizer.objects.create(name="Plan Test Org", slug="plan-test-org")
     url = reverse(
@@ -430,7 +429,6 @@ def test_tier_entitlement_display_properties():
 @override_settings(SITE_URL="https://testserver")
 def test_organizer_plan_upgrade_view_audience_split(business_admin_client):
     from django.utils.timezone import now
-    from eventyay.base.models import Organizer
 
     from eventyay_business.models import Tier, TierEntitlement, TierPrice, TierStatus
 
@@ -540,3 +538,44 @@ def test_populate_standard_entitlements_published_version_redirect(
     assert response.url == reverse(
         "plugins:eventyay_business:tiers.detail", kwargs={"pk": sample_tier.pk}
     )
+
+
+@pytest.mark.django_db
+def test_tier_list_renders_drag_handles_and_reorders(business_admin_client):
+    first = Tier.objects.create(slug="starter", name="Starter", display_order=10)
+    second = Tier.objects.create(slug="growth", name="Growth", display_order=20)
+
+    list_url = reverse("plugins:eventyay_business:tiers.list")
+    response = business_admin_client.get(list_url)
+    assert response.status_code == 200
+    content = response.content.decode()
+    reorder_url = reverse("plugins:eventyay_business:tiers.reorder")
+    assert f'dragsort-url="{reorder_url}"' in content
+    assert f'dragsort-id="{first.pk}"' in content
+    assert f'dragsort-id="{second.pk}"' in content
+    assert "dragsort-handle" in content
+    assert "dragsort.js" in content
+
+    create_url = reverse("plugins:eventyay_business:tiers.create")
+    create_response = business_admin_client.get(create_url)
+    assert 'name="display_order"' not in create_response.content.decode()
+
+    reorder_response = business_admin_client.post(
+        reorder_url, {"order": f"{second.pk},{first.pk}"}
+    )
+    assert reorder_response.status_code == 200
+    assert reorder_response.json() == {"ok": True}
+
+    first.refresh_from_db()
+    second.refresh_from_db()
+    assert second.display_order < first.display_order
+
+
+@pytest.mark.django_db
+def test_tier_reorder_requires_admin(client):
+    user = User.objects.create_user("non-admin@example.com", "password")
+    client.force_login(user)
+    response = client.post(
+        reverse("plugins:eventyay_business:tiers.reorder"), {"order": "1,2"}
+    )
+    assert response.status_code == 403

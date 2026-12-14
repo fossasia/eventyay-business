@@ -5,6 +5,7 @@
 
 {% block custom_header %}
     {{ block.super }}
+    <link rel="stylesheet" href="{% static 'orga/css/dragsort.css' %}">
     <link rel="stylesheet" href="{% static 'eventyay_business/admin.css' %}">
 {% endblock %}
 
@@ -107,6 +108,34 @@
                 {% bootstrap_field form.business_pricing_quantity_display layout='control' %}
                 {% bootstrap_field form.business_pricing_show_feature_descriptions layout='control' %}
                 {% bootstrap_field form.business_pricing_show_developer_features layout='control' %}
+                {% if pricing_categories %}
+                    <div class="form-group">
+                        <label class="col-md-3 control-label">
+                            {% translate "Compare plans section order" %}
+                        </label>
+                        <div class="col-md-9">
+                            <table class="table table-condensed table-hover table-bordered" style="margin-bottom: 6px; max-width: 480px;">
+                                <tbody dragsort-url="{% url 'plugins:eventyay_business:pricing_categories.order' %}">
+                                    {% for cat in pricing_categories %}
+                                        <tr dragsort-id="{{ cat.name }}">
+                                            <td class="dragsort-handle-column">
+                                                {% blocktranslate with name=cat.name asvar move_label %}Move {{ name }}{% endblocktranslate %}
+                                                {% include "common/includes/drag_handle.html" with label=move_label %}
+                                            </td>
+                                            <td>
+                                                <i class="fa {{ cat.icon }} text-muted" aria-hidden="true"></i>
+                                                <strong style="margin-left: 6px;">{{ cat.name }}</strong>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                            <span class="help-block">
+                                {% translate "Drag sections using the handle to change their order in the Compare plans table." %}
+                            </span>
+                        </div>
+                    </div>
+                {% endif %}
                 {% bootstrap_field form.business_pricing_show_addons layout='control' %}
                 {% bootstrap_field form.business_pricing_show_signup_button layout='control' %}
                 {% bootstrap_field form.business_pricing_signup_label layout='control' %}
@@ -168,5 +197,6 @@
             </button>
         </div>
     </form>
+    <script type="module" src="{% static 'orga/js/dragsort.js' %}"></script>
     {% endblock %}
 {% endblock %}

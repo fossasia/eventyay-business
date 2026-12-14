@@ -40,7 +40,7 @@
                     {% include "eventyay_business/pricing/_billing_interval.html" %}
                 </div>
             {% endif %}
-            <div class="plan-tier-grid">
+            <div class="plan-tier-grid" id="plan-cards">
                 {% for item in tier_list %}
                     <article class="plan-tier-card">
                         {% include "eventyay_business/pricing/_tier_header.html" %}
@@ -65,6 +65,14 @@
                     </article>
                 {% endfor %}
             </div>
+            {% if page.show_features and comparison_matrix %}
+                <div class="plan-compare-jump">
+                    <a href="#compare-plans" class="plan-compare-jump-link">
+                        {% translate "Compare all features" %} <i class="fa fa-arrow-down" aria-hidden="true"></i>
+                    </a>
+                </div>
+                {% include "eventyay_business/pricing/_comparison_matrix.html" with matrix_mode="public" %}
+            {% endif %}
         {% else %}
             <div class="alert alert-info">{% translate "No plans are published yet." %}</div>
         {% endif %}

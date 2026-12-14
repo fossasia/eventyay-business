@@ -74,7 +74,7 @@ def make_searchable(form: forms.BaseForm, *field_names: str) -> None:
 class TierForm(forms.ModelForm):
     class Meta:
         model = Tier
-        fields = ["name", "slug", "description", "is_public", "display_order"]
+        fields = ["name", "slug", "description", "is_public"]
 
 
 class TierVersionForm(forms.ModelForm):
